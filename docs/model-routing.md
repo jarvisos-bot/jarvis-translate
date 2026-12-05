@@ -11,3 +11,7 @@ Benchmark the same synthetic English and Ecuadorian Spanish clips (3, 10, 30, 60
 References: https://github.com/ggml-org/whisper.cpp ; https://huggingface.co/ggerganov/whisper.cpp ; https://developers.google.com/ml-kit/language/translation/android
 
 Implementation update: the development Android client now integrates the pinned sherpa-onnx native runtime and downloadable 104 MB multilingual Whisper Tiny INT8 model pack instead of the initially proposed GGML pack. The runtime and model provenance, controls and remaining device tests are documented in [offline-speech.md](offline-speech.md). The route ranking policy has executable unit tests in `server/test_routing.py`; production scheduling integration is still outstanding.
+
+### Always-on CPU fallback benchmark
+
+The optional `LocalTranslation` provider runs a pinned INT8 OPUS-MT Spanish-to-English model with local language identification and passes English text through unchanged. It refuses uncertain or unsupported languages and oversized inputs instead of fabricating a result. Voice notes can reuse the original Whisper transcript without a second speech inference. See `server/test-results.md` for the measured synthetic comparisons. Whisper Tiny failed the Spanish opening-time check, so retain Small as the candidate default; no automatic production route is enabled. The model conversion is attributed to Helsinki-NLP/OPUS-MT and Prukario (CC-BY 4.0). This route does not replace nuanced contextual analysis or summary inference.

@@ -55,6 +55,20 @@ class WorkerTest(unittest.TestCase):
             self.assertEqual([x['status'] for x in self.messages()],['ready','ready']);self.assertLess(elapsed,3)
         finally:stop.set();thread.join(3)
         self.assertFalse(thread.is_alive());self.assertEqual(self.w.speech_calls,1)
+    def test_local_text_provider_without_token(self):
+        calls=[]
+        class LocalStub:
+            def translate(self,text,language=None):
+                calls.append(language);return 'es','Tomorrow we open at eight.'
+        self.insert('text','text');self.insert('voice',ts=101)
+        worker=Processor(self.p,text_provider=LocalStub(),clock=lambda:self.now)
+        speech_calls=[]
+        def speech(path,translate=False):
+            speech_calls.append(translate);return {'text':'Mañana abrimos a las ocho.','language':'es'}
+        worker.speech=speech
+        self.assertEqual([r['status'] for r in worker.once(self.scope)],['ready','ready'])
+        self.assertEqual(speech_calls,[False]);self.assertEqual(calls,[None,'es']);self.assertIsNone(worker.ai_token)
+        self.assertEqual([m['english'] for m in self.messages()],['Tomorrow we open at eight.']*2)
     def test_late_audio(self):
         self.insert('voice')
         with sqlite3.connect(self.db) as c:c.execute("UPDATE attachments SET media_status='pending'")
