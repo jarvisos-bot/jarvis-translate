@@ -1,7 +1,7 @@
 {
   "project": "Jarvis Translate",
   "goal": "Phone-only direct linked-device client, no always-on personal server. Genuine phone-number pairing, explicitly selected groups, read-only operations, local translation/voice, revision history, owner briefings, notifications and measured battery impact. No live group writes.",
-  "baseline": "0.8.3-local-development / code-format regression fixed / live pairing not yet verified",
+  "baseline": "0.8.3 installed on Fold5 / native offline acceptance PASS / owner-reported real code entered in WhatsApp; completion unconfirmed",
   "verified": [
     "Legacy server and auth source preserved at b15761d on legacy-server-v0.7.3; active refactor removes the obsolete server runtime.",
     "Local text and voice inference passed in the previous isolated builds; new build acceptance pending.",
@@ -11,7 +11,8 @@
     "Pinned native toolchain, WhatsMeow dependency integrity, two host probe tests and both Android ELF targets verified. AAR SHA-256 71de91592ce49dcd9fabd7584a00b162b6f1a58f1c0e0d4c74b9cd95fa81b481. Probe does not connect to an account.",
     "Fold5 v0.8.1 installed: screenshot restrictions entirely removed from app source. Native group, setup and model window-flag navigation regression PASS; JNI loaded Android/arm64 Go 1.27.4 pinned WhatsMeow. Offline only; no connection API exported.",
     "0.8.2: three offline native link tests passed, covering consent/invalid input, code format and process-wide attempt exclusivity plus private memory-only SQLite. Dual ABI AAR and signed APK built; 17 Android unit tests passed. Native device UI acceptance still pending.",
-    "v0.8.2 installed on Fold5: native offline link UI PASS. v0.8.3 code-format mismatch confirmed by upstream return statement and reproduced in synthetic regression; six host tests pass, including actual upstream schema and safe error classification. Root cause of user-reported live failure is not yet independently confirmed."
+    "v0.8.2 installed on Fold5: native offline link UI PASS. v0.8.3 code-format mismatch confirmed by upstream return statement and reproduced in synthetic regression; six host tests pass, including actual upstream schema and safe error classification. Root cause of user-reported live failure is not yet independently confirmed.",
+    "Fold5 v0.8.3 installed and native offline acceptance PASS, including actual temporary database schema. Owner screenshot subsequently showed official WhatsApp Logging in after manual code entry. PairSuccess and permanent connection are not established."
   ],
   "outstanding": [
     {
@@ -33,7 +34,7 @@
       "priority": "P0",
       "state": "Testing",
       "title": "Same-phone genuine code pairing and selected group discovery",
-      "next": "Owner reported v0.8.2 code request failure. Source review found an exact mismatch: upstream PairPhone returns XXXX-XXXX, while v0.8.2 accepted only eight uninterrupted characters. Corrected documented format handling; six host tests pass. Added safe error categories and Android actual temporary schema acceptance. No live request or real number handled by automation. Dedicated test-account owner must initiate locally. If server denies or rate limits, stop rather than retry or evade."
+      "next": "Owner screenshot shows official WhatsApp processing an eight-character linking code following the v0.8.3 code-format fix. This is owner-reported code generation and manual submission, not independently verified PairSuccess. Do not reinstall, restart or interrupt the current experiment. Await owner confirmation of final local status; temporary client discards session at completion and owner must remove experimental linked device. No code, number or account credential retained in project evidence."
     },
     {
       "id": "JT-LOCAL-004",

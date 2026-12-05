@@ -21,3 +21,7 @@ Fold5 v0.8.1 installed and read back. Instrumentation status PASS: screenshot ca
 ## v0.8.3 code-format regression
 
 Source review confirmed the pinned library returns XXXX-XXXX. The old validator rejected the documented hyphenated form. The exact format mismatch is fixed; six native host tests and 20 Android unit tests passed. The native library and signed acceptance APK compiled. Device acceptance now exercises the actual upstream temporary database schema offline. No live request or linked-device credential was obtained by automation. Device installation and test result must be read back separately.
+
+## 0.8.3 pairing milestone
+
+The signed v0.8.3 build was installed on Fold5 and offline native acceptance returned PASS, including the actual temporary database schema. The owner subsequently supplied a screenshot showing official WhatsApp processing a manually entered linking code. This supports an owner-reported real code request and submission, not confirmed successful authentication. Do not record the code, phone number or screenshot in project files. The current temporary experiment intentionally disconnects and discards local session data on completion; it does not provide a connected group reader. No account action, new request or device restart performed during the current linking attempt. The owner must confirm the terminal state locally and remove any experimental linked device.
