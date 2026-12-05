@@ -5,8 +5,11 @@ package linktest
 
 import (
 	"context"
+	"crypto/tls"
 	"database/sql"
 	"encoding/json"
+	"errors"
+	"net"
 	"regexp"
 	"sync"
 	"time"
@@ -20,6 +23,79 @@ var internationalNumber = regexp.MustCompile(`^[1-9][0-9]{6,14}$`)
 var attemptMu sync.Mutex
 
 var linkingCode = regexp.MustCompile(`^[1-9A-HJ-NP-TV-Z]{8}$`)
+
+// The upstream library returns XXXX-XXXX. Accept only the exact documented
+// formatting, never arbitrary strings or a locally manufactured code.
+func normalizeLinkingCode(value string) (string, bool) {
+	if len(value) == 9 && value[4] == '-' {
+		value = value[:4] + value[5:]
+	}
+	return value, linkingCode.MatchString(value)
+}
+
+// Safe classifications only: never expose raw protocol nodes, addresses,
+// phone numbers, keys, or linking codes in diagnostics.
+func classifyError(stage string, err error) string {
+	if errors.Is(err, context.Canceled) {
+		return "cancelled"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "expired"
+	}
+	var iq *whatsmeow.IQError
+	if errors.As(err, &iq) {
+		switch iq.Code {
+		case 400, 401, 403, 405, 406, 410, 419, 423:
+			return "server_rejected"
+		case 429:
+			return "rate_limited"
+		case 500, 503, 530:
+			return "server_unavailable"
+		default:
+			return "server_error"
+		}
+	}
+	var dns *net.DNSError
+	if errors.As(err, &dns) {
+		return "dns_failed"
+	}
+	var tlsErr *tls.CertificateVerificationError
+	if errors.As(err, &tlsErr) {
+		return "certificate_failed"
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		return "network_timeout"
+	}
+	return stage + "_failed"
+}
+
+// Exercise the actual upstream schema in a disposable in-memory database.
+// Does not construct a connected client or access account data.
+func CheckLocalStore() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, err := openMemoryStore(ctx)
+	if err != nil {
+		return false
+	}
+	defer c.Close()
+	return c.NewDevice() != nil
+}
+func openMemoryStore(ctx context.Context) (*sqlstore.Container, error) {
+	db, err := sql.Open("sqlite3", "file::memory:?cache=private&_foreign_keys=on")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	c := sqlstore.NewWithDB(db, "sqlite3", nil)
+	if err = c.Upgrade(ctx); err != nil {
+		c.Close()
+		return nil, err
+	}
+	return c, nil
+}
 
 // LinkTest can run one manually requested experiment at a time.
 // The temporary SQL database is memory only. No messaging methods are exported.
@@ -84,17 +160,12 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 		l.state = outcome
 	}()
 	// Memory-only local database. No account session can survive this test.
-	db, err := sql.Open("sqlite3", "file::memory:?cache=private&_foreign_keys=on")
+	c, err := openMemoryStore(ctx)
 	if err != nil {
+		outcome = classifyError("storage", err)
 		return
 	}
-	db.SetMaxOpenConns(1)
-	db.SetMaxIdleConns(1)
-	c := sqlstore.NewWithDB(db, "sqlite3", nil)
 	defer c.Close()
-	if c.Upgrade(ctx) != nil {
-		return
-	}
 	cli := whatsmeow.NewClient(c.NewDevice(), nil)
 	cli.EnableAutoReconnect = false
 	cli.InitialAutoReconnect = false
@@ -107,9 +178,11 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 	defer cli.Disconnect()
 	events, err := cli.GetQRChannel(ctx)
 	if err != nil {
+		outcome = classifyError("initialisation", err)
 		return
 	}
-	if cli.ConnectContext(ctx) != nil {
+	if err = cli.ConnectContext(ctx); err != nil {
+		outcome = classifyError("connection", err)
 		return
 	}
 	issued := false
@@ -136,8 +209,13 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 				// is exposed. The account owner explicitly approves in official WhatsApp.
 				code, err := cli.PairPhone(ctx, number, false, whatsmeow.PairClientAndroid, "Chrome (Android)")
 				number = ""
-				if err != nil || !linkingCode.MatchString(code) {
-					outcome = "request_failed"
+				if err != nil {
+					outcome = classifyError("request", err)
+					return
+				}
+				code, valid := normalizeLinkingCode(code)
+				if !valid {
+					outcome = "invalid_response_format"
 					return
 				}
 				l.mu.Lock()
@@ -152,6 +230,15 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 				issued = true
 			case "success":
 				outcome = "linked_test_complete"
+				return
+			case "error":
+				outcome = classifyError("pairing", item.Error)
+				return
+			case "err-client-outdated":
+				outcome = "client_outdated"
+				return
+			case "err-unexpected-state":
+				outcome = "unexpected_state"
 				return
 			case "timeout":
 				outcome = "expired"

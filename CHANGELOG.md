@@ -16,3 +16,5 @@ Prior changelog: legacy-server-v0.7.3.
 - 0.8.1: remove all application screenshot restrictions per explicit owner correction. No screenshot block is enabled on any app screen. Native navigation regression passed on installed Fold5 v0.8.1. Native ARM64 dependency probe also passed. No genuine pairing code yet.
 
 - 0.8.2: isolated, user-operated test-account link request, local code display, memory-only session and explicit consent. Three offline native tests, dual-ABI native library and 17 Android unit tests passed. No actual linking code generated or verified. Persistent session and live group receive transport remain outstanding.
+
+- 0.8.3: accept the pinned library's documented four-plus-four hyphenated code response, distinguish safe error categories and test the actual temporary database schema offline. Six native host tests pass. Live pairing remains unverified.

@@ -1,7 +1,11 @@
 package linktest
 
 import (
+	"context"
 	"database/sql"
+	"fmt"
+	"go.mau.fi/whatsmeow"
+	"net"
 	"strings"
 	"testing"
 )
@@ -68,5 +72,34 @@ func TestOneAttemptAndMemoryIsolation(t *testing.T) {
 	}
 	if e := a.QueryRow("PRAGMA foreign_keys").Scan(&count); e != nil || count != 1 {
 		t.Fatal("foreign keys not enabled", e)
+	}
+}
+
+func TestUpstreamCodeFormatting(t *testing.T) {
+	for _, v := range []string{"ABCD-EFGH", "ABCDEFGH"} {
+		got, ok := normalizeLinkingCode(v)
+		if !ok || got != "ABCDEFGH" {
+			t.Fatal("documented response format rejected")
+		}
+	}
+	for _, v := range []string{"AB-CDEFGH", "ABCD--EFGH", "ABCD EFGH", "abcd-efgh", "ABCD-EFG0"} {
+		if _, ok := normalizeLinkingCode(v); ok {
+			t.Fatal("invalid response format accepted")
+		}
+	}
+}
+func TestSafeErrorClasses(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{{fmt.Errorf("wrapped: %w", whatsmeow.ErrIQForbidden), "server_rejected"}, {whatsmeow.ErrIQRateOverLimit, "rate_limited"}, {whatsmeow.ErrIQServiceUnavailable, "server_unavailable"}, {&net.DNSError{Err: "sensitive synthetic detail", Name: "fixture.invalid"}, "dns_failed"}, {context.Canceled, "cancelled"}, {fmt.Errorf("sensitive synthetic detail"), "request_failed"}} {
+		if got := classifyError("request", tc.err); got != tc.want {
+			t.Fatalf("unexpected safe classification %s", got)
+		}
+	}
+}
+func TestActualLocalSchema(t *testing.T) {
+	if !CheckLocalStore() {
+		t.Fatal("upstream schema failed")
 	}
 }

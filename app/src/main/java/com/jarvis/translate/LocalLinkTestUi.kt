@@ -52,7 +52,7 @@ internal class LocalLinkTestUi(private val activity:ComponentActivity,private va
             try{
                 native=createNative();val n=checkNotNull(native)
                 val started=n.javaClass.getMethod("start",String::class.java,Boolean::class.javaPrimitiveType).invoke(n,digits,true)==true
-                if(!started){status.text="Request could not start";return@action}
+                if(!started){status.text="Request could not start. Another request may still be closing.";return@action}
                 number.text.clear();busy=true;code.text="";status.text="Requesting code from WhatsApp…";update()
                 val startedAt=SystemClock.elapsedRealtime()
                 watcher=activity.lifecycleScope.launch{
@@ -64,7 +64,7 @@ internal class LocalLinkTestUi(private val activity:ComponentActivity,private va
                             code.text=if(state=="code_ready")j.optString("code").takeIf{it.matches(Regex("[1-9A-HJ-NP-TV-Z]{8}"))}?.chunked(4)?.joinToString(" ").orEmpty()else ""
                             delay(350);continue
                         }
-                        code.text="";status.text=when(state){"linked_test_complete"->"Pairing test completed. The temporary session has been discarded. Remove the experimental device in official WhatsApp now.";"expired"->"Request expired. Start a new request manually.";"cancelled"->"Request cancelled.";"additional_verification_required"->"Additional verification required; test stopped.";else->"Pairing test failed or closed. Check the test account and network; no retry was made."};break
+                        code.text="";status.text=LinkTestStatus.terminalMessage(state);break
                     }}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){code.text="";status.text="Native test failed."}finally{try{call("cancel")}catch(_:Exception){};native=null;busy=false;if(!closed){consent.isChecked=false;update()}}
                 }
             }catch(_:Exception){try{call("cancel")}catch(_:Exception){};native=null;busy=false;status.text="Native test unavailable.";update()}

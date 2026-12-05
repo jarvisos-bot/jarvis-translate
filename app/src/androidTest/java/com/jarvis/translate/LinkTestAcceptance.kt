@@ -13,7 +13,7 @@ import org.json.JSONObject
 internal object LinkTestAcceptance {
     fun run(test:Instrumentation,report:JSONObject){
         val c=test.targetContext;check(BuildConfig.ACCEPTANCE_TEST&&BuildConfig.LINK_TEST&&c.packageName.endsWith(".acceptance"))
-        val wrapper=Class.forName("linktest.Linktest",true,c.classLoader);val handle=checkNotNull(wrapper.getMethod("newLinkTest").invoke(null));val start=handle.javaClass.getMethod("start",String::class.java,Boolean::class.javaPrimitiveType);val snapshot=handle.javaClass.getMethod("snapshot")
+        val wrapper=Class.forName("linktest.Linktest",true,c.classLoader);check(wrapper.getMethod("checkLocalStore").invoke(null)==true);val handle=checkNotNull(wrapper.getMethod("newLinkTest").invoke(null));val start=handle.javaClass.getMethod("start",String::class.java,Boolean::class.javaPrimitiveType);val snapshot=handle.javaClass.getMethod("snapshot")
         check(JSONObject(snapshot.invoke(handle) as String).getString("state")=="idle");check(start.invoke(handle,"",true)==false);check(start.invoke(handle,"15555555555",false)==false);check(JSONObject(snapshot.invoke(handle) as String).getString("state")=="idle")
         val a=test.startActivitySync(Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         var failure:Throwable?=null
@@ -24,6 +24,6 @@ internal object LinkTestAcceptance {
             val consent=descendants(a.window.decorView).filterIsInstance<CheckBox>().single();val number=descendants(a.window.decorView).filterIsInstance<EditText>().single();check(number.text.isEmpty()&&!consent.isChecked);consent.isChecked=true;check(button.isEnabled);button.performClick();check(number.error!=null);check(named("Not requested").text.isNotEmpty());consent.isChecked=false;check(!button.isEnabled)
             check(a.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE==0)
         }catch(t:Throwable){failure=t}};failure?.let{throw it}}finally{test.runOnMainSync{a.finish()}}
-        report.put("local_link_test",JSONObject().put("native_loaded",true).put("explicit_consent",true).put("invalid_input_rejected",true).put("user_operated_ui",true).put("screenshots_allowed",true).put("live_request_performed",false))
+        report.put("local_link_test",JSONObject().put("native_loaded",true).put("actual_temporary_schema",true).put("explicit_consent",true).put("invalid_input_rejected",true).put("user_operated_ui",true).put("screenshots_allowed",true).put("live_request_performed",false))
     }
 }
