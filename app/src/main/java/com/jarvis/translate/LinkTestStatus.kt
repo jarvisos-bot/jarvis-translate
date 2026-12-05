@@ -3,7 +3,7 @@ package com.jarvis.translate
 /** Display only known, sanitised status categories from the native experiment. */
 internal object LinkTestStatus {
     fun terminalMessage(state:String):String=when(state){
-        "linked_test_complete"->"Pairing test completed. The temporary session has been discarded. Remove the experimental device in official WhatsApp now."
+        "handshake_observed_connection_unverified", "linked_test_complete"->"Pairing handshake observed; authenticated connection not verified. The temporary session has ended. Check Linked devices in official WhatsApp and remove the experimental entry if present. If WhatsApp reports an error, the link failed."
         "expired"->"Request expired. Start a new request manually."
         "cancelled"->"Request cancelled."
         "additional_verification_required"->"Additional verification required; test stopped."

@@ -229,7 +229,9 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 				l.mu.Unlock()
 				issued = true
 			case "success":
-				outcome = "linked_test_complete"
+				// PairSuccess is not the authenticated Connected event. This
+				// temporary experiment stops here and cannot prove a usable link.
+				outcome = "handshake_observed_connection_unverified"
 				return
 			case "error":
 				outcome = classifyError("pairing", item.Error)
