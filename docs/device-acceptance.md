@@ -15,3 +15,9 @@ Herdr connection and native `Jarvis Translate / Android QA` space verified. Andr
 ## v0.7.1 Claw native view and model acceptance
 
 Both APKs installed and SHA-256 matched the source build. `MessageUiAcceptance` rendered actual native text and audio message views at 320 dp with Ecuador and UK summer time, checked the single/dual labels and date rollover, retained original/English text, and verified each timestamp has nonzero layout size. The equivalent-offset legacy UTC case also passed. Model inference on the same build: text 585 ms, Spanish audio 2383 ms, English audio 1213 ms. Instrumentation `status=PASS`. This verifies local view rendering and model processing, not live authentication, automatic incoming-message processing or notification delivery.
+
+## Fold5 v0.7.1 acceptance - 2026-12-05
+
+The checksum-matched app and instrumentation APKs installed on the authorised Fold5. Native timestamp views and legacy equal-offset case passed. Actual text translation 287 ms, Spanish audio 1635 ms, English audio 1282 ms. Instrumentation returned `status=PASS`. This was an isolated model and native-view test, not a connected live application.
+
+Owner acceptance policy: the final app must authenticate using a genuine approved scoped read-only key, list the three approved live staff groups and the separate mock group, and automatically display new translated text and voice arrivals with notifications. Synthetic incoming messages must be injected solely into the isolated mock source. Never inject test messages into live groups or perform WhatsApp writes, reactions or read receipts. Live scope may be verified by authorised reads only.
