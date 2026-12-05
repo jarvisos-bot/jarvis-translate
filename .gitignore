@@ -18,3 +18,7 @@ __pycache__/
 app/libs/*.aar
 app/libs/*.aar.tmp
 app/libs/*.aar.part
+
+# Local project QA data and decisions
+.project-decisions.json
+.project-audit.json

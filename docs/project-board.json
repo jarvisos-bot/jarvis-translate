@@ -1,0 +1,31 @@
+{
+  "project": "Jarvis Translate",
+  "goal": "An installed, read-only app that authenticates, receives new bilingual text and voice messages automatically, displays original and English, and delivers notifications. Claw QA before Fold5; no WhatsApp writes.",
+  "baseline": "v0.7.0-development / f0f86e1",
+  "verified": [
+    "Claw Herdr space, direct SSH and emulator boot verified",
+    "Claw Android 35 x86-64: signed v0.7.0 APK installed; text 159 ms, Spanish voice 2184 ms, English voice 1355 ms; synthetic accuracy gate passed",
+    "Home1: 16 backend tests and actual isolated service inference passed; 7 Android unit tests passed",
+    "Read-only scope, denied writes, separated mock source and expired key checks tested locally"
+  ],
+  "outstanding": [
+    {"id":"JT-001","priority":"P0","state":"Blocked","title":"Provision approved private gateway and scoped application identity","next":"Authorised access-control workflow; independently verify allowed and excluded groups and credential lifecycle. No production access from synthetic fixtures."},
+    {"id":"JT-002","priority":"P0","state":"Blocked","title":"Complete Claw to Fold5 ADB pairing","next":"Complete the phone's one-time trust approval directly on the Claw. Existing Home1 pairing remains independent."},
+    {"id":"JT-003","priority":"P0","state":"To do","title":"Full connected-app acceptance","next":"Verify actual authenticated new arrivals, rendered original and English, scoped audio and Android notification delivery. Previous isolated test harness attempt was blocked; do not bypass that restriction."},
+    {"id":"JT-004","priority":"P0","state":"To do","title":"Fold5 Whisper Base acceptance","next":"Repeat the emulator-passed model test on the physical phone after authorised connection; broaden Spanish/English fixtures."},
+    {"id":"JT-005","priority":"P0","state":"Testing","title":"Foreground arrival notifications and first refresh","next":"Fix new arrivals being ignored by notification handler and refresh race on initial sign-in; build and regression-test before device QA."},
+    {"id":"JT-006","priority":"P1","state":"To do","title":"Bound processing latency and prioritise text fairly","next":"Avoid long audio delaying later text indefinitely; verify starvation protection and retry behaviour."},
+    {"id":"JT-007","priority":"P1","state":"To do","title":"Production push and scheduler failover","next":"Use approved event delivery and JarvisAI placement; verify delivery, deduplication, health and resource limits."},
+    {"id":"JT-008","priority":"P1","state":"To do","title":"Group briefings and contextual notes","next":"Generate source-grounded summaries, uncertainty-aware local expressions and audio cues without inventing intent."},
+    {"id":"JT-009","priority":"P1","state":"To do","title":"Pagination, bounded history and media compatibility","next":"Test same-timestamp pagination, Opus voice notes, retention, longer recordings and large group loads."},
+    {"id":"JT-010","priority":"P0","state":"Blocked","title":"Publish usable signed release","next":"Only after connected and device acceptance gates pass and release approval is recorded. Current public preview is not connected."}
+  ],
+  "recommendations": [
+    {"id":"JT-R01","revision":1,"priority":"P1","title":"Keep Whisper Base as the default phone model","reason":"Tiny failed a Spanish opening-time test. Base passed the same fixture on the Claw; validate on the Fold5 and realistic Ecuadorian recordings."},
+    {"id":"JT-R02","revision":1,"priority":"P1","title":"Use local OPUS-MT for ordinary translations","reason":"Reduce paid model calls and avoid a second speech pass; reserve contextual inference for messages that actually require it."},
+    {"id":"JT-R03","revision":1,"priority":"P1","title":"Prioritise short text and bounded audio fairness","reason":"Avoid text waiting behind expensive voice recognition while guaranteeing older audio gets processed."},
+    {"id":"JT-R04","revision":1,"priority":"P1","title":"Adopt event-driven private notifications","reason":"Foreground polling and 30-minute WorkManager fallback are not guaranteed real-time delivery. Select an approved push mechanism before production."},
+    {"id":"JT-R05","revision":1,"priority":"P2","title":"Build a broader bilingual quality suite","reason":"Use synthetic accented Spanish, slang, names, times, noisy Opus clips, edits and reconnect tests. Measure accuracy before changing the preferred model."},
+    {"id":"JT-R06","revision":1,"priority":"P2","title":"Make QA reproducible on the Claw","reason":"Use the existing emulator, signed APK checks, actual instrumented acceptance and project-local evidence. No routine paid AI health checks."}
+  ]
+}

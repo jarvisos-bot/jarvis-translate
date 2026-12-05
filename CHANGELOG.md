@@ -1,0 +1,21 @@
+# Jarvis Translate changelog
+
+## Unreleased
+- Added a project-scoped Herdr control panel design, prioritised release gates, owner recommendation decisions and deterministic QA audit.
+- Work in progress: foreground notification and initial refresh correctness. Connected-app acceptance is not passed.
+
+## 0.7.0-development - 2026-12-05
+- Replaced mobile Whisper Tiny with multilingual Whisper Base INT8 (161 MB download).
+- Added x86-64 alongside ARM64 to the isolated acceptance build.
+- Claw emulator: actual model downloads, Spanish text (159 ms), Spanish audio (2184 ms), English audio (1355 ms); all three synthetic checks passed.
+- Fixed acceptance-runner validated unmetered Wi-Fi readiness check. Preserved the mobile download guard.
+- Claw project space, Herdr terminal and strict SSH route verified. Fold5 has not yet passed this build.
+
+## 0.6.0-development - 2026-12-05
+- Automatic local backend worker, scoped arrivals protocol, retry and deduplication; managed loopback service.
+- Local OPUS-MT and Whisper Small backend benchmark: Spanish voice best 7.17 s versus original 119.73 s; actual synthetic managed-service tests passed.
+- Fold5 v0.6 model download and text test passed (227 ms), Spanish speech failed accuracy (Tiny misheard eight). Do not treat v0.6 as accepted.
+
+## Earlier development
+- Read-only bilingual group UI, encrypted session storage, separate mock group, downloadable local models and manual local processing fallback.
+- Public v0.2.0-preview is not a usable live release. Production gateway, credential, real group scope and notification acceptance remain outstanding.
