@@ -33,3 +33,5 @@ Owner screenshot shows official WhatsApp reporting Could not link device while t
 ## 0.8.4 code and number shortcuts
 
 Six native host tests and 26 Android unit tests passed; the signed acceptance build succeeded. The new layout puts the current code and Copy code above the saved number controls. Clipboard data contains exactly eight characters with no separator; invalid/absent codes cannot be copied. Saved-number validation and encrypted preference persistence use synthetic fixtures. The actual user numbers must be entered or pasted locally once; no real number is committed or configured remotely. Device acceptance will be recorded separately. No live linking request made.
+
+Fold5 v0.8.4 installed and read back after transfer retry. Native offline acceptance PASS: code copy payload, code-first layout, encrypted synthetic saved-number fixture, temporary schema, consent, invalid input, screenshots enabled. Actual clipboard paste into WhatsApp and live authentication were not tested. The two real presets still require local save.
