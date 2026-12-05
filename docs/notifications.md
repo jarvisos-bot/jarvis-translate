@@ -1,0 +1,7 @@
+# Battery and notifications
+
+Target: push-first delivery using Firebase Cloud Messaging (FCM), with generic content-free push events. The private server should send a coalesced event per authorised account/device when new messages arrive, or translation becomes available. Register push tokens only after authentication, remove them on logout or revocation, and never put names, groups, text or audio in a push payload. Use normal priority unless an explicitly user-visible urgent alert warrants otherwise. Honor notification permission and per-group mute settings. FCM provisioning and server push are not implemented yet.
+
+Current fallback: optional Android WorkManager periodic work every 30 minutes with a 10-minute flex window, connected network, battery-not-low constraint, exponential retry, no service, wakelock, exact alarm or battery exemption. It fetches only an authenticated revision, not chat history or audio; posts a generic private notification when new content exists. Scheduling is inexact and subject to Android Doze. On sign-out cancel work and notifications. Real-time notifications need push infrastructure, not rapid polling.
+
+Server-side translation and transcription avoid doing heavy inference on the handset. Only load visible messages and play audio on demand. Further acceptance checks: background delivery on an actual phone, permission denied, battery saver, offline/reconnect, reboot, token revocation, duplicate suppression and measured battery impact against idle baseline.
