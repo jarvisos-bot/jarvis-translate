@@ -31,7 +31,7 @@ class Projection:
         self.cache=Path(config['cache_db'])
         if self.cache.resolve()==self.source: raise ValueError('Cache must not be the collector database')
         with closing(sqlite3.connect(self.cache)) as db:
-            db.execute('CREATE TABLE IF NOT EXISTS processed (id TEXT, fingerprint TEXT, original TEXT, english TEXT, language TEXT, status TEXT, PRIMARY KEY(id,fingerprint))');db.commit()
+            db.execute('CREATE TABLE IF NOT EXISTS processed (id TEXT, fingerprint TEXT, original TEXT, english TEXT, language TEXT, status TEXT, PRIMARY KEY(id,fingerprint))');db.execute('CREATE TABLE IF NOT EXISTS retry_state (id TEXT, fingerprint TEXT, attempts INTEGER NOT NULL, retry_at REAL NOT NULL, PRIMARY KEY(id,fingerprint))');db.commit()
     def opaque_id(self,kind,value):
         return opaque(kind if self.namespace=="primary" else self.namespace+":"+kind,value)
     def db(self):
@@ -73,6 +73,18 @@ class Projection:
     def save(self,r,original,english,language,status):
         with closing(sqlite3.connect(self.cache)) as c:
             c.execute('INSERT OR REPLACE INTO processed VALUES(?,?,?,?,?,?)',(r['id'],self.fingerprint(r),original,english,language,status));c.commit()
+    def retry(self,r):
+        with closing(sqlite3.connect(self.cache)) as c:
+            return c.execute('SELECT attempts,retry_at FROM retry_state WHERE id=? AND fingerprint=?',(r['id'],self.fingerprint(r))).fetchone()
+    def retry_later(self,r,now,base=15,maximum=900):
+        previous=self.retry(r);attempts=(previous[0] if previous else 0)+1
+        delay=min(maximum,base*2**min(attempts-1,16))
+        with closing(sqlite3.connect(self.cache)) as c:
+            c.execute('INSERT OR REPLACE INTO retry_state VALUES(?,?,?,?)',(r['id'],self.fingerprint(r),attempts,now+delay));c.commit()
+        return delay
+    def clear_retry(self,r):
+        with closing(sqlite3.connect(self.cache)) as c:
+            c.execute('DELETE FROM retry_state WHERE id=? AND fingerprint=?',(r['id'],self.fingerprint(r)));c.commit()
     def messages(self,scope,gid,before=None):
         group=self.group(scope,gid)
         if group is None:return None
@@ -92,7 +104,13 @@ class Projection:
         return next((self.safe_media(r['disk_path']) for r in self.rows(scope) if r['aid'] is not None and hmac.compare_digest(self.opaque_id('audio',r['aid']),aid)),None)
     def updates(self,scope):
         rows=self.rows(scope)
-        return {'revision':digest(json.dumps([(r['id'],self.fingerprint(r),self.processed(r)) for r in rows],ensure_ascii=False)), 'has_new_messages':bool(rows)}
+        # Recent opaque arrival IDs are independent of translation/transcription changes.
+        # The bounded list is for notification deduplication, not a guaranteed push queue.
+        arrivals=[]
+        for group in self.groups(scope):
+            group_rows=[r for r in rows if r['chat_jid']==group['jid']]
+            arrivals.append({'group_id':self.opaque_id('group',group['jid']),'is_mock':group['jid'] in self.cfg.get('mock_groups',[]),'ids':list(dict.fromkeys(self.opaque_id('message',r['id']) for r in group_rows))[-100:]})
+        return {'revision':digest(json.dumps([(r['id'],self.fingerprint(r),self.processed(r)) for r in rows],ensure_ascii=False)), 'has_new_messages':bool(rows),'arrivals':arrivals}
 
 class CompositeProjection:
     """A live read-only source plus a separate synthetic source. Never inject into the collector."""
@@ -115,7 +133,7 @@ class CompositeProjection:
     def audio(self,scope,aid):
         return self.primary.audio(scope[0],aid) or self.mock.audio(scope[1],aid)
     def updates(self,scope):
-        a=self.primary.updates(scope[0]);b=self.mock.updates(scope[1]);return {'revision':digest(a['revision']+b['revision']),'has_new_messages':a['has_new_messages'] or b['has_new_messages']}
+        a=self.primary.updates(scope[0]);b=self.mock.updates(scope[1]);return {'revision':digest(a['revision']+b['revision']),'has_new_messages':a['has_new_messages'] or b['has_new_messages'],'arrivals':a['arrivals']+b['arrivals']}
 
 def handler(projection):
     class Handler(BaseHTTPRequestHandler):
