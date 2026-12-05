@@ -1,0 +1,5 @@
+# User-operated linking experiment
+
+Not a production client. Dedicated test account only; manually request and approve the link on your own device. No account data is collected, no permanent session, no message APIs, no remote login operation. The native module uses a memory-only SQLite store and disables automatic post-login reconnect and automatic history downloads. The account owner must remove the resulting experimental linked device in official WhatsApp after the test, including if interrupted. Necessary protocol handshakes still occur; this is not evidence of a verified receive-only messaging connection. The browser/OS label required by the library may appear as Chrome (Android). Do not approve an unfamiliar device.
+
+Host tests cover idle state, consent rejection and format validation without any network account requests. Live code creation is only through the separately enabled on-device test UI and explicit consent. Do not log or remotely retrieve the pairing code or phone number.
