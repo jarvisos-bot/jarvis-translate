@@ -1,7 +1,7 @@
 {
   "project": "Jarvis Translate",
   "goal": "Phone-only direct linked-device client, no always-on personal server. Genuine phone-number pairing, explicitly selected groups, read-only operations, local translation/voice, revision history, owner briefings, notifications and measured battery impact. No live group writes.",
-  "baseline": "0.8.3 installed / real code entered / handshake observed / WhatsApp reported link failure",
+  "baseline": "0.8.4-local-development / compact pairing UI and local number presets; live link failure unresolved",
   "verified": [
     "Legacy server and auth source preserved at b15761d on legacy-server-v0.7.3; active refactor removes the obsolete server runtime.",
     "Local text and voice inference passed in the previous isolated builds; new build acceptance pending.",
@@ -13,7 +13,8 @@
     "0.8.2: three offline native link tests passed, covering consent/invalid input, code format and process-wide attempt exclusivity plus private memory-only SQLite. Dual ABI AAR and signed APK built; 17 Android unit tests passed. Native device UI acceptance still pending.",
     "v0.8.2 installed on Fold5: native offline link UI PASS. v0.8.3 code-format mismatch confirmed by upstream return statement and reproduced in synthetic regression; six host tests pass, including actual upstream schema and safe error classification. Root cause of user-reported live failure is not yet independently confirmed.",
     "Fold5 v0.8.3 installed and native offline acceptance PASS, including actual temporary database schema. Owner screenshot subsequently showed official WhatsApp Logging in after manual code entry. PairSuccess and permanent connection are not established.",
-    "Owner screenshot confirms end-to-end pairing failed despite intermediate handshake report. Reviewed pinned upstream QR channel and event definitions: PairSuccess and authenticated Connected are distinct. Source corrected to report handshake only; no credential data recorded."
+    "Owner screenshot confirms end-to-end pairing failed despite intermediate handshake report. Reviewed pinned upstream QR channel and event definitions: PairSuccess and authenticated Connected are distinct. Source corrected to report handshake only; no credential data recorded.",
+    "0.8.4 signed QA build succeeded: six native host tests and 26 Android unit tests passed. Copy control and local encrypted number preset source added; phone acceptance pending. No live account request."
   ],
   "outstanding": [
     {
@@ -35,7 +36,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Same-phone genuine code pairing and selected group discovery",
-      "next": "Owner screenshot shows official WhatsApp Could not link device while QA reports Pairing test completed. Upstream QRChannelSuccess is PairSuccess; authenticated Connected is distinct. Temporary test deliberately ends at PairSuccess. Exact reason for official failure is unverified. Correct false success status in source. No further account attempts, reconnect, credential persistence, or live group reads performed. Check official Linked devices for any experimental entry and remove it if present."
+      "next": "Owner screenshot shows official WhatsApp Could not link device while QA reports Pairing test completed. Upstream QRChannelSuccess is PairSuccess; authenticated Connected is distinct. Temporary test deliberately ends at PairSuccess. Exact reason for official failure is unverified. Correct false success status in source. No further account attempts, reconnect, credential persistence, or live group reads performed. Check official Linked devices for any experimental entry and remove it if present. Owner requested code at top, copy button, and remembered UK/Ecuador number shortcuts. Implemented encrypted local preferences with explicit import/save; no real numbers or code stored in repository. One tap on a saved number after explicit per-attempt test-account consent uses the existing request path. No automatic retries, no new live request; official link failure remains unresolved."
     },
     {
       "id": "JT-LOCAL-004",

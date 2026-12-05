@@ -20,3 +20,5 @@ Prior changelog: legacy-server-v0.7.3.
 - 0.8.3: accept the pinned library's documented four-plus-four hyphenated code response, distinguish safe error categories and test the actual temporary database schema offline. Six native host tests pass. Live pairing remains unverified.
 
 - Pending source correction: distinguish intermediate PairSuccess from authenticated connection. Owner reported official WhatsApp link failure; end-to-end acceptance remains blocked. No account retry or session persistence.
+
+- 0.8.4: compact pairing display with code and user-tapped Copy code at top. Local encrypted UK/Ecuador number presets with explicit two-line clipboard import, edit/save and manual test-account confirmation. No screenshot restrictions or automatic retries. Clipboard contains eight characters without the display separator and uses the Android sensitive-clip hint where available. No account credentials or real numbers committed. Live authentication remains unverified.

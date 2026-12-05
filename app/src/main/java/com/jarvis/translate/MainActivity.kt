@@ -48,11 +48,11 @@ class MainActivity:ComponentActivity(){
         val slot=ui.col();ui.add(c,slot,12);val g=generation;lifecycleScope.launch{try{val data=withContext(Dispatchers.IO){archive.groups().map{Triple(it,archive.latest(it.id),OwnerBriefing.build(it.owner,archive.messages(it.id,64)))}.sortedWith(compareByDescending<Triple<LocalArchive.Group,Long?,JSONObject>>{it.second?:Long.MIN_VALUE}.thenBy{it.first.name.lowercase()})};if(g==generation){if(data.isEmpty())ui.add(slot,ui.text("No selected groups.",15f,ui.muted),10);for((group,ts,briefing) in data){val o=groupJson(group,ts,briefing);slot.addView(ui.groupRow(o,null){conversation(group.id)});slot.addView(ui.groupBriefing(o){conversation(group.id)});slot.addView(ui.divider())}}}catch(_:Exception){if(g==generation)ui.add(slot,ui.text("Local archive unavailable. No data has been reset.",14f,ui.muted),8)}}
     }
     private fun linkSetup(){
-        groupShell("Link your WhatsApp account","DIRECT PHONE CONNECTION · NOT LINKED");backAction={groups()};val c=list();ui.add(c,ui.action("‹ Back to groups"){groups()});ui.add(c,ui.text("Link with phone number",21f,ui.white,true),12)
+        groupShell("Link WhatsApp","DIRECT PHONE CONNECTION · NOT LINKED");backAction={groups()};val c=list()
         if(BuildConfig.ACCEPTANCE_TEST&&BuildConfig.LINK_TEST){
-            linkTestUi=LocalLinkTestUi(this,ui,c);return
+            linkTestUi=LocalLinkTestUi(this,ui,c);ui.add(c,ui.action("‹ Back to groups"){groups()},8);return
         }
-        ui.add(c,ui.text("Pairing code unavailable. The connection adapter is not implemented in this build. This is not a WhatsApp authentication error.",14f,ui.muted),6)
+        ui.add(c,ui.action("‹ Back to groups"){groups()});ui.add(c,ui.text("Pairing code unavailable. The connection adapter is not implemented in this build. This is not a WhatsApp authentication error.",14f,ui.muted),6)
         ui.add(c,ui.text("1. When available, request a code in Jarvis Translate.\n2. Open WhatsApp → Linked devices → Link a device → Link with phone number instead.\n3. Verify the device name and enter the eight-character code yourself.\n4. Return here and select the groups to archive.",14f),14)
         ui.add(c,ui.text("Unofficial linked-device clients can lead to account restrictions. First test using a separate account. Never share your linking code with another person or enter it into a chat.",13f,ui.muted),12)
         val button=ui.action("Request linking code (transport unavailable)"){};button.isEnabled=false;button.alpha=.5f;ui.add(c,button,10)
