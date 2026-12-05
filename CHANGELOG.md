@@ -26,3 +26,5 @@ Prior changelog: legacy-server-v0.7.3.
 - Unreleased: isolate temporary pairing state from Android activity recreation. 33 unit tests and actual Claw recreation fixture passed. No live adapter included in fixture APK; no Fold5 update or authenticated connection claimed.
 
 - Unreleased: bounded native pairing stage trace and sanitised Android lifecycle diagnostics; seven host tests and 35 Android unit tests passed. Not installed; live authentication remains unresolved.
+
+- 0.8.5-local-diagnostic: deployed verified Fold5-specific ARM64 QA update with retained screen state and bounded credential-free diagnostics. Native accessor and local phone acceptance passed. Live authentication remains unresolved.

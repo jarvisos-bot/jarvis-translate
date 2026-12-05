@@ -1,7 +1,7 @@
 {
   "project": "Jarvis Translate",
   "goal": "Phone-only direct linked-device client, no always-on personal server. Genuine phone-number pairing, explicitly selected groups, read-only operations, local translation/voice, revision history, owner briefings, notifications and measured battery impact. No live group writes.",
-  "baseline": "0.8.4 Fold5 unchanged / Claw isolated lifecycle correction PASS / authenticated linking remains blocked",
+  "baseline": "0.8.5 diagnostic installed on Fold5 / offline acceptance PASS / live authentication unresolved",
   "verified": [
     "Legacy server and auth source preserved at b15761d on legacy-server-v0.7.3; active refactor removes the obsolete server runtime.",
     "Local text and voice inference passed in the previous isolated builds; new build acceptance pending.",
@@ -18,7 +18,8 @@
     "Fold5 v0.8.4 installation read back. Native link_test_only instrumentation PASS: code-first layout, eight-character copy payload, encrypted synthetic preset storage/reopen, consent gate, invalid input, actual temporary schema and screenshots allowed. No live request or real number provisioning.",
     "Owner screenshot of 0.8.4 shows both saved-number slots populated and setup reset to Not requested during official login. Activity lifecycle cancellation confirmed in source; actual recreation not independently observed. No numbers or linking codes recorded.",
     "Claw actual lifecycle recreation fixture PASS: same ViewModel session, one request, no cancellation on activity recreation, terminal simulated rejection, copy disabled. APK and instrumentation signatures/hash verified, no libgojni.so in fixture APK. 33 Android unit tests, zero failures. No live account access or Fold5 installation.",
-    "Diagnostic source: seven native tests and 35 Android unit tests passed, including bounded stage vocabulary, timing, no secret logging, no duplicate stage logs. Current Fold5 remains 0.8.4. No live request initiated and no account data collected."
+    "Diagnostic source: seven native tests and 35 Android unit tests passed, including bounded stage vocabulary, timing, no secret logging, no duplicate stage logs. Current Fold5 remains 0.8.4. No live request initiated and no account data collected.",
+    "0.8.5 ARM64-only diagnostic QA installed and read back on Fold5. 35 Android unit tests and seven native host tests passed. Phone instrumentation PASS including actual temporary schema, JNI diagnostic accessor idle trace empty, saved-number fixture, copy payload, explicit consent, invalid input and screenshots. Actual sanitized UI screen_attached log observed. No live request."
   ],
   "outstanding": [
     {
@@ -40,7 +41,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Same-phone genuine code pairing and selected group discovery",
-      "next": "Live authentication remains blocked after owner-reported failures. Added bounded, fixed-category native stage trace and Android lifecycle/state diagnostic logging under JarvisLinkDiag. Seven native host tests and 35 Android unit tests pass. No native Android diagnostic APK built or installed yet. Existing 0.8.4 phone still deliberately disconnects after handshake. Latest authorised device connection verified; old app process alive and no crash/ANR in sampled event buffer, insufficient evidence to establish actual failure cause. Do not initiate another live attempt or bypass a service rejection."
+      "next": "Fold5 updated in place to 0.8.5 diagnostic. ARM64 signed acceptance APK and native diagnostics accessor, code UI, consent, temporary schema and local storage fixtures passed actual phone instrumentation. JarvisLinkDiag screen_attached read back. No live account request performed. The experimental transport still terminates after the intermediate handshake; no verified authentication or group reception. Do not repeat a rejected link or represent diagnostic installation as a working connected release."
     },
     {
       "id": "JT-LOCAL-004",
@@ -61,7 +62,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Usable Fold5 connected release",
-      "next": "Fold5 stays on 0.8.4. Isolated lifecycle fixture passed on Claw, but no authenticated connection, persistent approved session or live read-only group reception verified. Connected installation remains blocked."
+      "next": "Fold5 0.8.5 diagnostic update installed at owner request. Connected release remains blocked on authenticated connection and scoped read-only acceptance."
     }
   ],
   "recommendations": [
