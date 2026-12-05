@@ -1,6 +1,6 @@
 # Jarvis Translate (Android)
 
-Read-only bilingual group conversations: original text or voice transcription first, English immediately below, identifiable senders, timestamps and original audio playback. English originals are not duplicated. No message composer, sending, reactions, read receipts or WhatsApp account operations.
+Read-only bilingual group conversations: original text or voice transcription first, English immediately below, identifiable senders, timestamps and original audio playback. English originals are not duplicated. Every text and voice message uses the phone timezone; mainland Ecuador time is shown separately only when its date/time differs. No message composer, sending, reactions, read receipts or WhatsApp account operations.
 
 This is an early client, not a live service. A separate private gateway, app-specific JarvisAuth registration, signed APK and end-to-end access tests are required. No live conversations, group names, member names, account allowlists, credentials or production configuration are in this repository.
 

@@ -8,7 +8,7 @@ export default class ProjectPanel extends View {
   init(_props,cx) {
     this.folder=props()?.folder||"";this.tab="Outstanding";this.board=checking()?sample:null;this.docs={};this.decisions={};this.audit=null;this.error="";this.busy=false;this.loading=false;this.auditBusy=false;
     if(checking())return;
-    this.reload(cx);cx.timer.every(30000,(cx)=>this.reload(cx));
+    this.reload(cx);cx.timer.every(30000,(cx)=>this.reload(cx));cx.timer.every(900000,(cx)=>this.runAudit(cx,true));
   }
   path(name){return this.folder.replace(/[\\/]$/, "")+"/"+name;}
   reload(cx){
@@ -31,9 +31,9 @@ export default class ProjectPanel extends View {
       this.decisions=after.decisions;this.error="";notify({title:"Project decision saved",body:item.id+": "+decision});
     }catch(e){this.error=String(e).slice(0,220);}finally{this.busy=false;cx.notify();}});
   }
-  runAudit(cx){
+  runAudit(cx,automatic=false){
     if(this.auditBusy||checking()||!this.folder)return;this.auditBusy=true;cx.notify();
-    cx.spawn(async(cx)=>{try{const r=await exec("python",["scripts/project_audit.py","--record"],{cwd:this.folder,timeout:60000});const raw=await readTextFile(this.path(".project-audit.json"));if(!raw)throw new Error("Audit did not write a report");this.audit=parse(raw);this.error="";notify({title:"Project audit finished",body:this.audit.status||"See QA"});}catch(e){this.error=String(e).slice(0,220);}finally{this.auditBusy=false;cx.notify();}});
+    cx.spawn(async(cx)=>{try{const before=await readTextFile(this.path(".project-audit.json"));await exec("python",["scripts/project_audit.py","--record"],{cwd:this.folder,timeout:60000});const raw=await readTextFile(this.path(".project-audit.json"));if(!raw||raw===before)throw new Error("Audit did not write a fresh report");this.audit=parse(raw);this.error="";if(!automatic||this.audit.status==="FAIL")notify({title:"Project audit finished",body:this.audit.status||"See QA"});}catch(e){this.error=String(e).slice(0,220);}finally{this.auditBusy=false;cx.notify();}});
   }
   text(t,s,size=12,color){return div().min_w(0).text_size(size).text_color(color||t.foreground).child(String(s));}
   btn(t,id,label,active,fn){return div().id(id).cursor_pointer().px(8).py(5).rounded(5).bg(active?t.selected:t.raised).text_size(11).text_color(active?t.accent:t.foreground).hover(s=>s.bg(t.hover)).on_click((_e,cx)=>fn(cx)).child(label);}
@@ -41,8 +41,9 @@ export default class ProjectPanel extends View {
     const t=theme(),b=this.board;const root=v_flex().id("project-root").size_full().min_w(0).bg(t.surface).p(10).gap(7);
     root.child(h_flex().items_center().gap(8).child(this.text(t,"Jarvis Translate",16)).child(div().flex_1()).child(this.btn(t,"refresh","Refresh",false,cx=>this.reload(cx))));
     if(this.error)root.child(this.text(t,this.error,12,t.blocked));if(!b)return root.child(this.text(t,"Loading project files...",12,t.muted));
-    const outstanding=b.outstanding||[],recs=b.recommendations||[],verified=b.verified||[];
+    const outstanding=[...(b.outstanding||[])].sort((a,b)=>a.priority.localeCompare(b.priority)),recs=[...(b.recommendations||[])].sort((a,b)=>a.priority.localeCompare(b.priority)),verified=b.verified||[];
     root.child(this.text(t,b.baseline||"",11,t.muted)).child(this.text(t,`${outstanding.filter(x=>x.state!=="Done").length} outstanding | ${recs.filter(x=>this.decisions[x.id]?.revision!==x.revision).length} decisions needed | ${verified.length} verified milestones`,11,t.accent));
+    if(this.audit)root.child(this.text(t,"QA: "+this.audit.status,11,this.audit.status==="FAIL"?t.blocked:t.muted));
     root.child(h_flex().gap(3).children(sections.map(s=>this.btn(t,"section-"+s,s,this.tab===s,cx=>{this.tab=s;cx.notify();}))));
     const body=v_flex().id("project-scroll-"+this.tab).flex_1().min_h(0).min_w(0).overflow_y_scrollbar().gap(7);
     if(this.tab==="Outstanding"){
@@ -53,8 +54,8 @@ export default class ProjectPanel extends View {
       body.child(this.text(t,"Approve, defer or reject individual proposals. These decisions do not grant live access or authorise production release.",12,t.muted));
       for(const x of recs){const d=this.decisions[x.id];const current=d?.revision===x.revision?d.decision:"Needs decision";body.child(v_flex().p(8).gap(5).rounded(6).bg(t.raised).child(this.text(t,`${x.priority} / ${x.id} / ${current}`,11,current==="Approved"?t.done:t.accent)).child(this.text(t,x.title,13)).child(this.text(t,x.reason,12,t.muted)).child(h_flex().gap(5).children(["Approved","Deferred","Rejected"].map(choice=>this.btn(t,x.id+choice,choice==="Approved"?"Approve":choice==="Deferred"?"Defer":"Reject",current===choice,cx=>this.decide(x,choice,cx))))));}
     }else if(this.tab==="QA"){
-      body.child(this.btn(t,"audit-run",this.auditBusy?"Audit running...":"Run deterministic audit",false,cx=>this.runAudit(cx))).child(this.text(t,"No paid AI calls. Actual device and connected-service acceptance are separate.",12,t.muted));
-      if(this.audit){body.child(this.text(t,this.audit.status||"Unknown",14,this.audit.status==="PASS"?t.done:t.accent)).child(this.text(t,this.audit.recorded_at||"",11,t.muted));for(const x of this.audit.checks||[])body.child(v_flex().p(7).rounded(5).bg(t.raised).gap(3).child(this.text(t,x.name+" / "+x.status,12,x.status==="PASS"?t.done:t.blocked)).child(this.text(t,x.detail||"",11,t.muted)));}else body.child(this.text(t,"No local audit recorded yet.",12,t.muted));
+      body.child(this.btn(t,"audit-run",this.auditBusy?"Audit running...":"Run deterministic audit",false,cx=>this.runAudit(cx))).child(this.text(t,"Runs every 15 minutes while this mod is loaded; no paid AI calls. Actual device and connected-service acceptance are separate.",12,t.muted));
+      if(this.audit){body.child(this.text(t,this.audit.status||"Unknown",14,this.audit.status==="FAIL"?t.blocked:t.done)).child(this.text(t,this.audit.recorded_at||"",11,t.muted));for(const x of this.audit.checks||[])body.child(v_flex().p(7).rounded(5).bg(t.raised).gap(3).child(this.text(t,x.name+" / "+x.status,12,x.status==="PASS"?t.done:t.blocked)).child(this.text(t,x.detail||"",11,t.muted)));}else body.child(this.text(t,"No local audit recorded yet.",12,t.muted));
     }else{body.child(TextView.markdown("project-doc-"+this.tab,this.docs[this.tab]||"Document not available"));}
     root.child(body);return root;
   }

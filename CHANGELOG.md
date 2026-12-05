@@ -1,7 +1,9 @@
 # Jarvis Translate changelog
 
 ## Unreleased
-- Added a project-scoped Herdr control panel design, prioritised release gates, owner recommendation decisions and deterministic QA audit.
+- Installed a project-scoped Herdr control panel in Claw Android QA, with outstanding work, recommendation decisions, README, changelog and deterministic QA.
+- Fixed Windows SQLite test-fixture connection cleanup; 17 tests discovered, one platform-specific skip per OS, remaining tests passed. POSIX private configuration continues to fail closed on unsupported platforms.
+- Added conditional phone-local and mainland Ecuador timestamps for text and voice messages, preserving the UTC source instant.
 - Work in progress: foreground notification and initial refresh correctness. Connected-app acceptance is not passed.
 
 ## 0.7.0-development - 2026-12-05
