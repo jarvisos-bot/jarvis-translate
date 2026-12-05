@@ -24,7 +24,21 @@ class AcceptanceRunner:Instrumentation(){
             require(targetContext.packageName.endsWith(".acceptance")){"Run only in isolated acceptance package"}
             require(!PrivateApi.configured()){ "Acceptance package must not connect to a real gateway" }
             require(args.getString("download_models")=="yes"){"Explicit model-download consent required"}
-            val c=targetContext;val connectivity=c.getSystemService(android.net.ConnectivityManager::class.java);require(connectivity!=null&&!connectivity.isActiveNetworkMetered){"An unmetered network is required"}
+            val c=targetContext
+            val connectivity=requireNotNull(c.getSystemService(android.net.ConnectivityManager::class.java)){"Connectivity service unavailable"}
+            val deadline=SystemClock.elapsedRealtime()+15_000
+            var wifi=false;var unmetered=false;var validated=false;var present=false
+            do {
+                val network=connectivity.activeNetwork;present=network!=null
+                val capabilities=network?.let{connectivity.getNetworkCapabilities(it)}
+                wifi=capabilities?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)==true
+                unmetered=capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)==true
+                validated=capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)==true
+                if(wifi&&unmetered&&validated)break
+                SystemClock.sleep(250)
+            }while(SystemClock.elapsedRealtime()<deadline)
+            report.put("network",JSONObject().put("default_present",present).put("wifi",wifi).put("unmetered",unmetered).put("validated",validated).put("legacy_metered",connectivity.isActiveNetworkMetered))
+            require(wifi&&unmetered&&validated){"Validated unmetered Wi-Fi is required for model downloads"}
             val opts=TranslatorOptions.Builder().setSourceLanguage(TranslateLanguage.SPANISH).setTargetLanguage(TranslateLanguage.ENGLISH).build();val client=Translation.getClient(opts)
             try{Tasks.await(client.downloadModelIfNeeded(DownloadConditions.Builder().requireWifi().build()),5,TimeUnit.MINUTES)}finally{client.close()}
             runBlocking{

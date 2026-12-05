@@ -22,18 +22,18 @@ import javax.net.ssl.HttpsURLConnection
 import java.nio.ByteOrder
 import java.security.MessageDigest
 
-/** Multilingual Whisper Tiny INT8, downloaded explicitly. No server inference and no microphone access. */
+/** Multilingual Whisper Base INT8, downloaded explicitly. No server inference and no microphone access. */
 internal object LocalSpeech {
-    private const val base="https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/65176e2deb88badc814a94058666cadccc29b61c/"
+    private const val base="https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base/resolve/bb53ee204431c90d314c1cc08d28d23e5b7927cc/"
     private data class Asset(val name:String,val bytes:Long,val sha:String)
     private val assets=listOf(
-        Asset("tiny-encoder.int8.onnx",12937772,"d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434"),
-        Asset("tiny-decoder.int8.onnx",89855401,"d2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925"),
-        Asset("tiny-tokens.txt",816730,"b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126")
+        Asset("base-encoder.int8.onnx",29120534,"0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11"),
+        Asset("base-decoder.int8.onnx",130672026,"9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d"),
+        Asset("base-tokens.txt",816730,"b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126")
     )
     val bytes=assets.sumOf{it.bytes}
     private val lock=Mutex()
-    private fun dir(c:Context)=File(c.filesDir,"models/whisper-tiny-int8-v1")
+    private fun dir(c:Context)=File(c.filesDir,"models/whisper-base-int8-v1")
     private fun sha(f:File):String {val md=MessageDigest.getInstance("SHA-256");f.inputStream().use{input->val b=ByteArray(65536);while(true){val n=input.read(b);if(n<0)break;md.update(b,0,n)}};return md.digest().joinToString(""){"%02x".format(it.toInt() and 255)}}
     private fun valid(f:File,a:Asset)=f.isFile&&f.length()==a.bytes&&sha(f)==a.sha
     private fun installed(c:Context)=assets.all{valid(File(dir(c),it.name),it)}
