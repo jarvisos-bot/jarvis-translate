@@ -2,7 +2,6 @@ package com.jarvis.translate
 
 import android.app.AlertDialog
 import android.content.ClipboardManager
-import android.os.SystemClock
 import android.text.InputType
 import android.view.View
 import android.widget.CheckBox
@@ -14,27 +13,20 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 /** Opt-in, on-device experiment. No remote account actions or persistent session. */
-internal class LocalLinkTestUi(private val activity:ComponentActivity,private val ui:ChatUi,private val container:LinearLayout){
+internal class LocalLinkTestUi(private val activity:ComponentActivity,private val ui:ChatUi,private val container:LinearLayout,private val session:LinkAttemptSession){
     private var watcher:Job?=null
-    private var native:Any?=null
     private var closed=false
-    private fun createNative():Any {
-        check(BuildConfig.ACCEPTANCE_TEST&&BuildConfig.LINK_TEST)
-        return Class.forName("linktest.Linktest").getMethod("newLinkTest").invoke(null)?:error("Native link test unavailable")
-    }
-    private fun call(name:String):Any?=native?.let{it.javaClass.getMethod(name).invoke(it)}
     private val presets by lazy{LinkNumberPresets(activity)}
     private fun normalise(value:String)=LinkNumbers.normalise(value)
     init {
-        require(BuildConfig.ACCEPTANCE_TEST&&BuildConfig.LINK_TEST)
+        require(BuildConfig.ACCEPTANCE_TEST&&(BuildConfig.LINK_TEST||BuildConfig.LIFECYCLE_FIXTURE))
         val status=ui.text("Not requested",15f,ui.muted,true);ui.add(container,status,4)
         val code=ui.text("— — — —   — — — —",32f,ui.white,true).apply{gravity=android.view.Gravity.CENTER;isSaveEnabled=false;contentDescription="Linking code"};ui.add(container,code,6)
         var currentCode:String?=null
         val copy=ui.action("Copy code"){
-            try{if(LinkCodeClipboard.copy(activity,currentCode))Toast.makeText(activity,"Code copied",Toast.LENGTH_SHORT).show()}catch(_:Exception){Toast.makeText(activity,"Could not copy code",Toast.LENGTH_SHORT).show()}
+            try{if(LinkCodeClipboard.copy(activity,session.snapshot().code))Toast.makeText(activity,"Code copied",Toast.LENGTH_SHORT).show()}catch(_:Exception){Toast.makeText(activity,"Could not copy code",Toast.LENGTH_SHORT).show()}
         }.apply{isEnabled=false;alpha=.5f}
         fun showCode(value:String?){currentCode=LinkCodeClipboard.value(value);code.text=currentCode?.chunked(4)?.joinToString(" - ")?:"— — — —   — — — —";copy.isEnabled=currentCode!=null;copy.alpha=if(copy.isEnabled)1f else .5f}
         ui.add(container,copy,2)
@@ -72,37 +64,37 @@ internal class LocalLinkTestUi(private val activity:ComponentActivity,private va
         val open=ui.action("Open official WhatsApp"){
             val i=activity.packageManager.getLaunchIntentForPackage("com.whatsapp");if(i!=null)activity.startActivity(i)else Toast.makeText(activity,"Official WhatsApp not installed",Toast.LENGTH_SHORT).show()
         }
-        val cancel=ui.action("Cancel pairing test"){try{call("cancel");status.text="Cancelling…";showCode(null)}catch(_:Exception){status.text="Close setup to end the test."}}.apply{isEnabled=false;alpha=.5f}
+        val cancel=ui.action("Cancel pairing test"){session.cancel();status.text="Request cancelled.";showCode(null)}.apply{isEnabled=false;alpha=.5f}
         lateinit var request:View
         fun update(){request.isEnabled=!busy&&consent.isChecked;request.alpha=if(request.isEnabled)1f else .5f;cancel.isEnabled=busy;cancel.alpha=if(busy)1f else .5f;number.isEnabled=!busy;consent.isEnabled=!busy;edit.isEnabled=!busy;refreshPresets()}
+        fun render():Boolean{
+            val snapshot=session.snapshot();val wasBusy=busy;busy=snapshot.active
+            status.text=when(snapshot.state){
+                "idle"->"Not requested"
+                "connecting"->"Connecting to WhatsApp…"
+                "cancelling"->"Cancelling…"
+                "code_ready"->"Enter this code yourself in official WhatsApp · up to ${snapshot.remainingSeconds}s remaining"
+                else->LinkTestStatus.terminalMessage(snapshot.state)
+            }
+            showCode(snapshot.code)
+            if(wasBusy&&!busy)consent.isChecked=false
+            update();return busy
+        }
+        fun watch(){
+            watcher?.cancel()
+            watcher=activity.lifecycleScope.launch{while(!closed&&render())delay(350)}
+        }
         submit=submit@{digits->
             if(closed||busy||!consent.isChecked)return@submit
-            try{
-                native=createNative();val n=checkNotNull(native)
-                val started=n.javaClass.getMethod("start",String::class.java,Boolean::class.javaPrimitiveType).invoke(n,digits,true)==true
-                if(!started){status.text="Request could not start. Another request may still be closing.";return@submit}
-                number.text.clear();busy=true;showCode(null);status.text="Requesting code from WhatsApp…";update()
-                val startedAt=SystemClock.elapsedRealtime()
-                watcher=activity.lifecycleScope.launch{
-                    try{while(!closed){
-                        val j=JSONObject(call("snapshot") as String);val state=j.getString("state")
-                        if(state=="connecting"||state=="cancelling"||state=="code_ready"){
-                            val seconds=((120000L-(SystemClock.elapsedRealtime()-startedAt)).coerceAtLeast(0L)+999L)/1000L
-                            status.text=when(state){"code_ready"->"Enter this code yourself in official WhatsApp · up to ${seconds}s remaining";"cancelling"->"Cancelling…";else->"Connecting to WhatsApp…"}
-                            showCode(if(state=="code_ready"&&seconds>0)j.optString("code")else null)
-                            delay(350);continue
-                        }
-                        showCode(null);status.text=LinkTestStatus.terminalMessage(state);break
-                    }}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){showCode(null);status.text="Native test failed."}finally{showCode(null);try{call("cancel")}catch(_:Exception){};native=null;busy=false;if(!closed){consent.isChecked=false;update()}}
-                }
-            }catch(_:Exception){try{call("cancel")}catch(_:Exception){};native=null;busy=false;status.text="Native test unavailable.";update()}
+            if(session.start(digits,true)){number.text.clear();watch()}else render()
         }
         request=ui.action("Request genuine linking code"){
             if(closed||busy||!consent.isChecked)return@action
             val digits=normalise(number.text.toString());if(digits==null){number.error="Enter an international test-account number";return@action};submit(digits)
         }
-        consent.setOnCheckedChangeListener{_,_->update()};update();ui.add(container,request,12);ui.add(container,open,4);ui.add(container,cancel,4)
+        consent.setOnCheckedChangeListener{_,_->update()};render();if(busy)watch();ui.add(container,request,12);ui.add(container,open,4);ui.add(container,cancel,4)
         ui.add(container,ui.text("In official WhatsApp: Linked devices → Link a device → Link with phone number instead. The experimental device may be labelled Chrome (Android). Verify the link yourself. Paste your code only into official WhatsApp. Never send or share it. Return here to see the result. Remove the experimental linked device afterwards.",13f,ui.muted),14)
     }
-    fun close(){closed=true;try{call("cancel")}catch(_:Exception){};watcher?.cancel();watcher=null;native=null}
+    fun detach(){closed=true;watcher?.cancel();watcher=null}
+    fun close(){detach();session.interrupt()}
 }

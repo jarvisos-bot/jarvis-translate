@@ -5,6 +5,7 @@ import android.view.View
 import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -28,13 +29,16 @@ class MainActivity:ComponentActivity(){
     private var offlineTranslator:com.google.mlkit.nl.translate.Translator?=null
     private var processing:Job?=null
     private var linkTestUi:LocalLinkTestUi?=null
+    internal val linkAttempt by lazy{ViewModelProvider(this)[LinkAttemptViewModel::class.java]}
+    private var linkScreen=false
     private val speechPicker=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->val cb=pickedSpeech;pickedSpeech=null;if(uri!=null)cb?.invoke(uri)}
     private fun dp(n:Int)=ui.dp(n)
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){val cb=backAction;if(cb!=null)cb()else{isEnabled=false;onBackPressedDispatcher.onBackPressed();isEnabled=true}}});groups()}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){val cb=backAction;if(cb!=null)cb()else{isEnabled=false;onBackPressedDispatcher.onBackPressed();isEnabled=true}}});if(savedInstanceState?.getBoolean("link_screen")==true){if(savedInstanceState.getBoolean("link_attempt_active"))linkAttempt.session.restoreInterrupted();linkSetup()}else groups()}
+    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("link_screen",linkScreen);if(linkScreen)outState.putBoolean("link_attempt_active",linkAttempt.session.snapshot().active);super.onSaveInstanceState(outState)}
     override fun onStop(){super.onStop();processing?.cancel()}
-    override fun onDestroy(){linkTestUi?.close();linkTestUi=null;processing?.cancel();offlineTranslator?.close();archive.close();super.onDestroy()}
+    override fun onDestroy(){if(isChangingConfigurations)linkTestUi?.detach()else linkTestUi?.close();linkTestUi=null;processing?.cancel();offlineTranslator?.close();archive.close();super.onDestroy()}
     private fun groupShell(title:String,subtitle:String){
-        linkTestUi?.close();linkTestUi=null
+        linkTestUi?.close();linkTestUi=null;linkScreen=false
         backAction=null;pickedSpeech=null;processing?.cancel();offlineTranslator?.close();offlineTranslator=null;generation++;root=ui.col();root.setBackgroundColor(ui.bg);root.fitsSystemWindows=true;setContentView(root)
         val header=ui.col(16);header.setBackgroundColor(ui.toolbar);header.addView(ui.text(title,26f,ui.white,true));ui.add(header,ui.text(subtitle,12f,ui.green),6);root.addView(header);root.addView(ui.divider())
     }
@@ -48,9 +52,9 @@ class MainActivity:ComponentActivity(){
         val slot=ui.col();ui.add(c,slot,12);val g=generation;lifecycleScope.launch{try{val data=withContext(Dispatchers.IO){archive.groups().map{Triple(it,archive.latest(it.id),OwnerBriefing.build(it.owner,archive.messages(it.id,64)))}.sortedWith(compareByDescending<Triple<LocalArchive.Group,Long?,JSONObject>>{it.second?:Long.MIN_VALUE}.thenBy{it.first.name.lowercase()})};if(g==generation){if(data.isEmpty())ui.add(slot,ui.text("No selected groups.",15f,ui.muted),10);for((group,ts,briefing) in data){val o=groupJson(group,ts,briefing);slot.addView(ui.groupRow(o,null){conversation(group.id)});slot.addView(ui.groupBriefing(o){conversation(group.id)});slot.addView(ui.divider())}}}catch(_:Exception){if(g==generation)ui.add(slot,ui.text("Local archive unavailable. No data has been reset.",14f,ui.muted),8)}}
     }
     private fun linkSetup(){
-        groupShell("Link WhatsApp","DIRECT PHONE CONNECTION · NOT LINKED");backAction={groups()};val c=list()
-        if(BuildConfig.ACCEPTANCE_TEST&&BuildConfig.LINK_TEST){
-            linkTestUi=LocalLinkTestUi(this,ui,c);ui.add(c,ui.action("‹ Back to groups"){groups()},8);return
+        groupShell("Link WhatsApp","DIRECT PHONE CONNECTION · NOT LINKED");linkScreen=true;backAction={groups()};val c=list()
+        if(BuildConfig.ACCEPTANCE_TEST&&(BuildConfig.LINK_TEST||BuildConfig.LIFECYCLE_FIXTURE)){
+            linkTestUi=LocalLinkTestUi(this,ui,c,linkAttempt.session);ui.add(c,ui.action("‹ Back to groups"){groups()},8);return
         }
         ui.add(c,ui.action("‹ Back to groups"){groups()});ui.add(c,ui.text("Pairing code unavailable. The connection adapter is not implemented in this build. This is not a WhatsApp authentication error.",14f,ui.muted),6)
         ui.add(c,ui.text("1. When available, request a code in Jarvis Translate.\n2. Open WhatsApp → Linked devices → Link a device → Link with phone number instead.\n3. Verify the device name and enter the eight-character code yourself.\n4. Return here and select the groups to archive.",14f),14)

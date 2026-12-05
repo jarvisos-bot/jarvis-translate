@@ -23,6 +23,9 @@ class AcceptanceRunner:Instrumentation(){
         try{
             require(targetContext.packageName.endsWith(".acceptance")){"Run only in isolated acceptance package"}
             require(BuildConfig.ACCEPTANCE_TEST)
+            if(args.getString("lifecycle_fixture_only")=="yes"){
+                LinkLifecycleAcceptance.run(this,report);result.putString("status","PASS");result.putString("report",report.toString());finish(Activity.RESULT_OK,result);return
+            }
             if(args.getString("link_test_only")=="yes"){
                 LinkTestAcceptance.run(this,report);result.putString("status","PASS");result.putString("report",report.toString());finish(Activity.RESULT_OK,result);return
             }

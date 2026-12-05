@@ -7,6 +7,9 @@ android {
     applicationId 'com.jarvis.translate'
     def acceptance = project.findProperty('acceptanceTest') == 'true'
     def probe = project.findProperty('nativeProbe') == 'true'
+    def lifecycleFixture = project.findProperty('lifecycleFixture') == 'true'
+    if (lifecycleFixture && (!acceptance || probe || project.findProperty('nativeLinkTest') == 'true')) throw new GradleException('Lifecycle fixture is offline acceptance only')
+    buildConfigField 'boolean', 'LIFECYCLE_FIXTURE', lifecycleFixture ? 'true' : 'false'
     def linkTest = project.findProperty('nativeLinkTest') == 'true'
     if (linkTest && (!acceptance || probe)) throw new GradleException('Link test requires isolated acceptance, without probe')
     buildConfigField 'boolean', 'LINK_TEST', linkTest ? 'true' : 'false'
