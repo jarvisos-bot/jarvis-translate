@@ -14,3 +14,7 @@ __pycache__/
 *.pyc
 
 .kotlin/
+
+app/libs/*.aar
+app/libs/*.aar.tmp
+app/libs/*.aar.part
