@@ -16,7 +16,8 @@
     "v0.7.2 signed APK and test APK installed on Claw emulator and Fold5. Both native NotificationManager mock delivery checks passed, including generic private content, baseline/hidden/opt-out suppression, deduplication, Android permission, network and battery-not-low constraints, and no battery exemption. Fold5 battery 21% at completion. No live key or message access tested.",
     "Backend scheduler regression: 24 tests discovered, 23 passed and one platform-specific skip; mock-only queue priority, bounded audio fairness and missing-media handling verified.",
     "Fold5 package inventory: old 0.2.0-preview demo, current isolated 0.7.2-development acceptance package and its instrumentation package. No connected production package or gateway. Mock-only selector backend test passed; 25 backend tests discovered, 24 passed and one platform-specific skip.",
-    "2026-12-05 10:22 UTC: documented WA collector health returned HTTP 200 / status ok; watchdog and collector mount-guard last runs successful. Direct container gateway health and journals not accessible under current identity. No bridge changes."
+    "2026-12-05 10:22 UTC: documented WA collector health returned HTTP 200 / status ok; watchdog and collector mount-guard last runs successful. Direct container gateway health and journals not accessible under current identity. No bridge changes.",
+    "Device enrolment component: seven new synthetic-only tests use genuine ECDSA P-256 signatures, verify explicit approval, reader denial, scope limits, replay/concurrent claim, expiry of pending requests, non-expiring credential at year 2100, persistence and revocation. Backend suite 32 discovered, one platform-specific skip; 27 Android unit tests and signed development build passed."
   ],
   "outstanding": [
     {
@@ -115,7 +116,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Approved device enrolment and administrator device list",
-      "next": "The current installed acceptance app is intentionally unconnected; no request is submitted and no device approval screen exists. User requires real first-launch request and server or administrator-phone approval, not another preview. Implement and verify through the authorised enrolment path, with mock-only Claw and three-approved-live-groups-plus-mock Fold5 scope."
+      "next": "Implemented isolated SQLite device enrolment registry with real P-256 proof, explicit injected admin authorizer, separate registration/claim challenges, single-use claim, non-expiring hashed credential, scope restriction and explicit revocation. Seven new backend tests passed. Android Keystore identity code and acceptance APK compile. Real administrator integration, HTTPS request/approval/claim endpoints, app enrolment screen, gateway credential lookup and approved live deployment remain outstanding; neither real device is authorised."
     },
     {
       "id": "JT-015",

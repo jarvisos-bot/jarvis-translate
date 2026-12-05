@@ -12,7 +12,7 @@ def main(record=False):
     for name in ('README.md','CHANGELOG.md','docs/device-acceptance.md','docs/deployment-readiness.md'):
         p=ROOT/name;add(name,'PASS' if p.is_file() and p.stat().st_size else 'FAIL','Repository documentation')
     try:
-        r=subprocess.run([sys.executable,'-m','unittest','-q','test_gateway.py','test_worker.py','test_routing.py','test_service.py'],cwd=ROOT/'server',capture_output=True,text=True,timeout=40,env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'})
+        r=subprocess.run([sys.executable,'-m','unittest','-q','test_gateway.py','test_worker.py','test_routing.py','test_service.py','test_device_enrolment.py'],cwd=ROOT/'server',capture_output=True,text=True,timeout=40,env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'})
         add('Backend regression tests','PASS' if r.returncode==0 else 'FAIL',(r.stdout+r.stderr).strip()[-1400:])
     except subprocess.TimeoutExpired:add('Backend regression tests','FAIL','Timeout')
     decision=ROOT/'.project-decisions.json';valid=0
