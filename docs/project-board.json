@@ -1,13 +1,14 @@
 {
   "project": "Jarvis Translate",
   "goal": "An installed, read-only app that authenticates, receives new bilingual text and voice messages automatically, displays original and English, and delivers notifications. Claw QA before Fold5; no WhatsApp writes.",
-  "baseline": "v0.7.0-development / f0f86e1",
+  "baseline": "v0.7.1-development (build and unit tests passed; device QA pending)",
   "verified": [
     "Claw Herdr space, direct SSH and emulator boot verified",
     "Claw Android 35 x86-64: signed v0.7.0 APK installed; text 159 ms, Spanish voice 2184 ms, English voice 1355 ms; synthetic accuracy gate passed",
     "Home1: 16 backend tests and actual isolated service inference passed; 7 Android unit tests passed",
     "Read-only scope, denied writes, separated mock source and expired key checks tested locally",
-    "Herdr project panel installed, native check passed, pane focused and visually checked; cross-platform audit passed with 17 discovered backend tests, one platform-inapplicable skip on each OS"
+    "Herdr project panel installed, native check passed, pane focused and visually checked; cross-platform audit passed with 17 discovered backend tests, one platform-inapplicable skip on each OS",
+    "v0.7.1 dual-ABI acceptance build: 18 Android unit tests passed (six timestamp, five foreground-refresh, seven arrival-policy tests)."
   ],
   "outstanding": [
     {
@@ -43,7 +44,7 @@
       "priority": "P0",
       "state": "Testing",
       "title": "Foreground arrival notifications and first refresh",
-      "next": "Fix new arrivals being ignored by notification handler and refresh race on initial sign-in; build and regression-test before device QA."
+      "next": "Implemented foreground arrival observation, opt-in checking and refresh policy; 12 arrival and refresh unit tests passed. Actual connected-device notification acceptance remains outstanding."
     },
     {
       "id": "JT-006",
@@ -92,7 +93,7 @@
       "priority": "P1",
       "state": "Testing",
       "title": "Conditional local and Ecuador message timestamps",
-      "next": "Display phone time for every message, with mainland Ecuador time only when different. Test equivalent offsets, UK daylight saving, date rollover, legacy timestamps and actual message rendering."
+      "next": "Six timezone unit tests passed, including equal offsets, UK daylight saving, date rollover and legacy UTC. Signed build passed; actual Claw UI and Fold5 acceptance pending."
     }
   ],
   "recommendations": [

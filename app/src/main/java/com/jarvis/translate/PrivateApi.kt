@@ -35,7 +35,7 @@ internal object PrivateApi {
             if(data!=null) { require(base==auth && path in listOf("/api/native/google/challenge","/api/native/google/exchange")); c.requestMethod="POST"; c.doOutput=true; c.setRequestProperty("Content-Type","application/json"); c.outputStream.use { it.write(data.toString().toByteArray()) } }
             if(c.responseCode in listOf(401,403)) throw Denied()
             check(c.responseCode in 200..299)
-            return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+            val body=c.inputStream.use { input -> val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(8192);while(true){val n=input.read(buffer);if(n<0)break;check(out.size()+n<=4*1024*1024){"Response exceeds limit"};out.write(buffer,0,n)};out.toString("UTF-8") };return JSONObject(body)
         } finally { c.disconnect() }
     }
     fun groupAvatar(id:String,token:String):android.graphics.Bitmap? {

@@ -34,7 +34,7 @@ class GatewayTest(unittest.TestCase):
                     c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('new','a@g.us',123,'text','Buenos dias',0,0,1))
                     c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('voice','a@g.us',124,'audio','',0,0,1));c.execute('INSERT INTO attachments VALUES(?,?,?,?,?,?)',(2,'voice','audio','saved','/data/media/voice.wav','fixture'))
                 after=json.loads(req('/v1/updates')[1])['revision'];self.assertNotEqual(before,after)
-                path='/v1/groups/'+opaque('group','a@g.us')+'/messages';items=json.loads(req(path)[1])['messages'];self.assertEqual([x['status'] for x in items],['translation_pending','transcription_pending'])
+                path='/v1/groups/'+opaque('group','a@g.us')+'/messages';items=json.loads(req(path)[1])['messages'];self.assertEqual([x['status'] for x in items],['translation_pending','transcription_pending']);self.assertEqual([x['timestamp_ms'] for x in items],[123,124]);self.assertEqual(items[0]['timestamp'],'1970-01-01 00:00 UTC')
                 self.assertEqual(req('/v1/audio/'+opaque('audio',2))[0],200)
                 self.assertEqual(req('/v1/groups/'+opaque('group','a@g.us')+'/avatar')[0],200)
                 # A stub result tests cache/display contract ONLY, not inference.
