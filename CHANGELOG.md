@@ -24,3 +24,5 @@ Prior changelog: legacy-server-v0.7.3.
 - 0.8.4: compact pairing display with code and user-tapped Copy code at top. Local encrypted UK/Ecuador number presets with explicit two-line clipboard import, edit/save and manual test-account confirmation. No screenshot restrictions or automatic retries. Clipboard contains eight characters without the display separator and uses the Android sensitive-clip hint where available. No account credentials or real numbers committed. Live authentication remains unverified.
 
 - Unreleased: isolate temporary pairing state from Android activity recreation. 33 unit tests and actual Claw recreation fixture passed. No live adapter included in fixture APK; no Fold5 update or authenticated connection claimed.
+
+- Unreleased: bounded native pairing stage trace and sanitised Android lifecycle diagnostics; seven host tests and 35 Android unit tests passed. Not installed; live authentication remains unresolved.

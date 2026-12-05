@@ -21,7 +21,7 @@ internal class LocalLinkTestUi(private val activity:ComponentActivity,private va
     private val presets by lazy{LinkNumberPresets(activity)}
     private fun normalise(value:String)=LinkNumbers.normalise(value)
     init {
-        require(BuildConfig.ACCEPTANCE_TEST&&(BuildConfig.LINK_TEST||BuildConfig.LIFECYCLE_FIXTURE))
+        require(BuildConfig.ACCEPTANCE_TEST&&(BuildConfig.LINK_TEST||BuildConfig.LIFECYCLE_FIXTURE));session.lifecycle("screen_attached")
         val status=ui.text("Not requested",15f,ui.muted,true);ui.add(container,status,4)
         val code=ui.text("— — — —   — — — —",32f,ui.white,true).apply{gravity=android.view.Gravity.CENTER;isSaveEnabled=false;contentDescription="Linking code"};ui.add(container,code,6)
         var currentCode:String?=null
@@ -95,6 +95,7 @@ internal class LocalLinkTestUi(private val activity:ComponentActivity,private va
         consent.setOnCheckedChangeListener{_,_->update()};render();if(busy)watch();ui.add(container,request,12);ui.add(container,open,4);ui.add(container,cancel,4)
         ui.add(container,ui.text("In official WhatsApp: Linked devices → Link a device → Link with phone number instead. The experimental device may be labelled Chrome (Android). Verify the link yourself. Paste your code only into official WhatsApp. Never send or share it. Return here to see the result. Remove the experimental linked device afterwards.",13f,ui.muted),14)
     }
-    fun detach(){closed=true;watcher?.cancel();watcher=null}
-    fun close(){detach();session.interrupt()}
+    fun detach(){session.lifecycle("configuration_detach");stopWatcher()}
+    private fun stopWatcher(){closed=true;watcher?.cancel();watcher=null}
+    fun close(){session.lifecycle("screen_exit");stopWatcher();session.interrupt()}
 }

@@ -17,7 +17,8 @@
     "0.8.4 signed QA build succeeded: six native host tests and 26 Android unit tests passed. Copy control and local encrypted number preset source added; phone acceptance pending. No live account request.",
     "Fold5 v0.8.4 installation read back. Native link_test_only instrumentation PASS: code-first layout, eight-character copy payload, encrypted synthetic preset storage/reopen, consent gate, invalid input, actual temporary schema and screenshots allowed. No live request or real number provisioning.",
     "Owner screenshot of 0.8.4 shows both saved-number slots populated and setup reset to Not requested during official login. Activity lifecycle cancellation confirmed in source; actual recreation not independently observed. No numbers or linking codes recorded.",
-    "Claw actual lifecycle recreation fixture PASS: same ViewModel session, one request, no cancellation on activity recreation, terminal simulated rejection, copy disabled. APK and instrumentation signatures/hash verified, no libgojni.so in fixture APK. 33 Android unit tests, zero failures. No live account access or Fold5 installation."
+    "Claw actual lifecycle recreation fixture PASS: same ViewModel session, one request, no cancellation on activity recreation, terminal simulated rejection, copy disabled. APK and instrumentation signatures/hash verified, no libgojni.so in fixture APK. 33 Android unit tests, zero failures. No live account access or Fold5 installation.",
+    "Diagnostic source: seven native tests and 35 Android unit tests passed, including bounded stage vocabulary, timing, no secret logging, no duplicate stage logs. Current Fold5 remains 0.8.4. No live request initiated and no account data collected."
   ],
   "outstanding": [
     {
@@ -39,7 +40,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Same-phone genuine code pairing and selected group discovery",
-      "next": "Second owner-reported official WhatsApp linking failure. Implemented Activity-independent bounded LinkAttemptSession retained by ViewModel and actual activity recreation test using a fake offline handle. Claw fixture APK (no account adapter) installed, instrumentation PASS: same session survives recreation, no duplicate request, rejection terminal and copy disabled after failure. 33 Android unit tests passed. Native experiment still stops at handshake, and official authentication remains unresolved. Do not retry rejected live links or publish fixture as a connected release."
+      "next": "Live authentication remains blocked after owner-reported failures. Added bounded, fixed-category native stage trace and Android lifecycle/state diagnostic logging under JarvisLinkDiag. Seven native host tests and 35 Android unit tests pass. No native Android diagnostic APK built or installed yet. Existing 0.8.4 phone still deliberately disconnects after handshake. Latest authorised device connection verified; old app process alive and no crash/ANR in sampled event buffer, insufficient evidence to establish actual failure cause. Do not initiate another live attempt or bypass a service rejection."
     },
     {
       "id": "JT-LOCAL-004",

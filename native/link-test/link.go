@@ -100,11 +100,13 @@ func openMemoryStore(ctx context.Context) (*sqlstore.Container, error) {
 // LinkTest can run one manually requested experiment at a time.
 // The temporary SQL database is memory only. No messaging methods are exported.
 type LinkTest struct {
-	mu     sync.Mutex
-	cancel context.CancelFunc
-	active bool
-	state  string
-	code   string
+	mu          sync.Mutex
+	cancel      context.CancelFunc
+	active      bool
+	state       string
+	code        string
+	startedAt   time.Time
+	diagnostics []diagnosticEvent
 }
 
 func NewLinkTest() *LinkTest { return &LinkTest{state: "idle"} }
@@ -133,6 +135,9 @@ func (l *LinkTest) Start(number string, confirmedTestAccount bool) bool {
 	l.active = true
 	l.state = "connecting"
 	l.code = ""
+	l.startedAt = time.Now()
+	l.diagnostics = nil
+	l.recordStageLocked("attempt_started")
 	go l.run(ctx, cancel, number)
 	return true
 }
@@ -143,6 +148,7 @@ func (l *LinkTest) Cancel() {
 	if l.cancel != nil {
 		l.state = "cancelling"
 		l.code = ""
+		l.recordStageLocked("cancel_requested")
 		l.cancel()
 	}
 }
@@ -158,6 +164,8 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 		l.active = false
 		l.cancel = nil
 		l.state = outcome
+		l.recordStageLocked("cleanup_complete")
+		l.recordStageLocked("terminal")
 	}()
 	// Memory-only local database. No account session can survive this test.
 	c, err := openMemoryStore(ctx)
@@ -166,6 +174,7 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 		return
 	}
 	defer c.Close()
+	l.recordStage("storage_ready")
 	cli := whatsmeow.NewClient(c.NewDevice(), nil)
 	cli.EnableAutoReconnect = false
 	cli.InitialAutoReconnect = false
@@ -175,16 +184,19 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 	cli.AutomaticMessageRerequestFromPhone = false
 	cli.EnableDecryptedEventBuffer = false
 	cli.AutoTrustIdentity = false
-	defer cli.Disconnect()
+	l.recordStage("client_initialised")
+	defer func() { l.recordStage("local_disconnect_started"); cli.Disconnect() }()
 	events, err := cli.GetQRChannel(ctx)
 	if err != nil {
 		outcome = classifyError("initialisation", err)
 		return
 	}
+	l.recordStage("channel_ready")
 	if err = cli.ConnectContext(ctx); err != nil {
 		outcome = classifyError("connection", err)
 		return
 	}
+	l.recordStage("socket_connect_returned")
 	issued := false
 	for {
 		select {
@@ -207,6 +219,7 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 				}
 				// The documented library requires an accepted browser/OS label. No QR
 				// is exposed. The account owner explicitly approves in official WhatsApp.
+				l.recordStage("code_request_started")
 				code, err := cli.PairPhone(ctx, number, false, whatsmeow.PairClientAndroid, "Chrome (Android)")
 				number = ""
 				if err != nil {
@@ -226,11 +239,13 @@ func (l *LinkTest) run(ctx context.Context, cancel context.CancelFunc, number st
 				}
 				l.code = code
 				l.state = "code_ready"
+				l.recordStageLocked("code_ready")
 				l.mu.Unlock()
 				issued = true
 			case "success":
 				// PairSuccess is not the authenticated Connected event. This
 				// temporary experiment stops here and cannot prove a usable link.
+				l.recordStage("handshake_observed")
 				outcome = "handshake_observed_connection_unverified"
 				return
 			case "error":
