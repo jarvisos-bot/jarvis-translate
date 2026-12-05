@@ -38,6 +38,9 @@ class GatewayTest(unittest.TestCase):
                 self.assertEqual(req('/v1/groups/'+opaque('group','a@g.us')+'/avatar')[0],200)
                 # A stub result tests cache/display contract ONLY, not inference.
                 row=projection.rows({'a@g.us'})[0];projection.save(row,'Buenos dias','Good morning','es','ready');items=json.loads(req(path)[1])['messages'];self.assertEqual(items[0]['english'],'Good morning')
+                old_version=items[0]['content_version'];self.assertEqual(len(old_version),64)
+                with sqlite3.connect(db) as c:c.execute("UPDATE messages SET body=?,edit_count=1 WHERE id='new'",('Buenas tardes',))
+                edited=json.loads(req(path)[1])['messages'][0];self.assertNotEqual(edited['content_version'],old_version);self.assertEqual(edited['status'],'translation_pending')
                 with self.assertRaises(sqlite3.OperationalError):projection.db().execute('DELETE FROM messages')
                 mockdb=p/'mock.sqlite'
                 with sqlite3.connect(db) as src, sqlite3.connect(mockdb) as dst:src.backup(dst)

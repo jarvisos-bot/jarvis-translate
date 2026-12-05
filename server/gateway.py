@@ -82,7 +82,7 @@ class Projection:
         for r in rows[-100:]:
             p=self.processed(r)
             original,english,lang,status=p if p else (r['body'] if r['kind']=='text' else '', '', '', 'translation_pending' if r['kind']=='text' else 'transcription_pending')
-            result={'id':self.opaque_id('message',r['id']),'sender':r['push_name'] or 'Unknown sender','sender_id':self.opaque_id('sender',r['sender_jid'] or r['id']),'timestamp':time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime(r['ts']/1000)), 'kind':r['kind'],'original':original or '', 'english':english or '', 'language':lang or '', 'status':status}
+            result={'id':self.opaque_id('message',r['id']),'content_version':self.fingerprint(r),'sender':r['push_name'] or 'Unknown sender','sender_id':self.opaque_id('sender',r['sender_jid'] or r['id']),'timestamp':time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime(r['ts']/1000)), 'kind':r['kind'],'original':original or '', 'english':english or '', 'language':lang or '', 'status':status}
             if r['aid'] is not None and self.safe_media(r['disk_path']):result['audio_id']=self.opaque_id('audio',r['aid'])
             output.append(result)
         return {'messages':output,'next_before':str(rows[-100]['ts']) if len(rows)>100 else None,'briefing':{'window':'Latest messages','summary':'Summary processing not connected.' if rows else 'No staff messages or voice notes received yet.','topics':'','timeline':''}}

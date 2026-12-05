@@ -49,7 +49,7 @@ internal object PrivateApi {
     fun audio(ctx:Context,id:String,token:String):java.io.File {
         require(id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
         val c=connection(api,"/v1/audio/$id",token); val f=java.io.File.createTempFile("voice-",".audio",ctx.cacheDir)
-        try { check(c.responseCode==200); check(c.contentType?.startsWith("audio/")==true); c.inputStream.use { input -> f.outputStream().use { out -> val b=ByteArray(8192); var total=0; while(true) { val n=input.read(b); if(n<0) break; total+=n; check(total<=25*1024*1024); out.write(b,0,n) } } }; return f } catch(e:Exception) { f.delete(); throw e } finally { c.disconnect() }
+        try { if(c.responseCode in listOf(401,403))throw Denied(); check(c.responseCode==200); check(c.contentType?.startsWith("audio/")==true); c.inputStream.use { input -> f.outputStream().use { out -> val b=ByteArray(8192); var total=0; while(true) { val n=input.read(b); if(n<0) break; total+=n; check(total<=25*1024*1024); out.write(b,0,n) } } }; return f } catch(e:Exception) { f.delete(); throw e } finally { c.disconnect() }
     }
 }
 internal object SessionStore {

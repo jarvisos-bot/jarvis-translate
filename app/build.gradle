@@ -5,11 +5,17 @@ android {
   defaultConfig {
     applicationId 'com.jarvis.translate'
     if (project.findProperty('mockDemo') == 'true') applicationIdSuffix '.demo'
+    if (project.findProperty('acceptanceTest') == 'true') {
+      if (project.findProperty('mockDemo') == 'true' || project.findProperty('apiBase') || project.findProperty('authBase')) throw new GradleException('Acceptance build must be isolated from live services')
+      applicationIdSuffix '.acceptance'
+      ndk { abiFilters 'arm64-v8a' }
+    }
+    testInstrumentationRunner 'com.jarvis.translate.AcceptanceRunner'
     buildConfigField 'boolean', 'MOCK_DEMO', (project.findProperty('mockDemo') == 'true' ? 'true' : 'false')
     minSdk 28
     targetSdk 35
-    versionCode 4
-    versionName '0.4.0-development'
+    versionCode 5
+    versionName '0.5.0-development'
     buildConfigField 'String', 'AUTH_BASE', '"' + (project.findProperty('authBase') ?: '') + '"'
     buildConfigField 'String', 'API_BASE', '"' + (project.findProperty('apiBase') ?: '') + '"'
   }
@@ -20,6 +26,7 @@ android {
 dependencies {
   implementation files('libs/sherpa-onnx-2.0.3.aar')
   implementation 'com.google.mlkit:translate:17.0.3'
+  implementation 'com.google.mlkit:language-id:17.0.6'
   implementation 'androidx.activity:activity-ktx:1.10.1'
   implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.9.0'
   implementation 'androidx.credentials:credentials:1.5.0'
