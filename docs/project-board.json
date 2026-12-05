@@ -1,7 +1,7 @@
 {
   "project": "Jarvis Translate",
   "goal": "Install the usable signed app on the Fold5 with a genuine approved read-only key for exactly three live staff groups and one isolated mock group. Verify automatic arrival, translation, display and notifications using newly injected messages exclusively in the mock group. Live WhatsApp groups must never receive writes, test messages, reactions or read receipts. Claw QA first. Verify server-primary processing, automatic on-device fallback on processing failure or excessive delay, and recovery without duplicate translations or notifications. QA and production application keys have no automatic expiry; access must remain explicitly revocable and replaceable. Prefer server-approved device enrolment on first launch, with manual server-issued key as an alternative.",
-  "baseline": "v0.7.1-development / Claw and Fold5 isolated acceptance passed",
+  "baseline": "v0.7.2-development / signed build and 27 Android unit tests passed; device QA pending",
   "verified": [
     "Claw Herdr space, direct SSH and emulator boot verified",
     "Claw Android 35 x86-64: signed v0.7.0 APK installed; text 159 ms, Spanish voice 2184 ms, English voice 1355 ms; synthetic accuracy gate passed",
@@ -11,7 +11,8 @@
     "v0.7.1 dual-ABI acceptance build: 18 Android unit tests passed (six timestamp, five foreground-refresh, seven arrival-policy tests).",
     "Claw v0.7.1 installed; native message timestamp rendering passed in Ecuador, UK summer date rollover and equivalent-offset legacy UTC cases; actual text 585 ms, Spanish voice 2383 ms, English voice 1213 ms. Instrumentation status PASS.",
     "Fold5 v0.7.1: both signed acceptance APKs installed, native message timestamp tests passed, actual Spanish text 287 ms, Spanish voice 1635 ms, English voice 1282 ms; instrumentation PASS. No live key or live data used.",
-    "Non-expiring synthetic credential regression passed at simulated year 2100, including scope and explicit disable. 23 Android unit tests passed, including five new automatic fallback policy cases; signed development build passed. Connected fallback not yet verified."
+    "Non-expiring synthetic credential regression passed at simulated year 2100, including scope and explicit disable. 23 Android unit tests passed, including five new automatic fallback policy cases; signed development build passed. Connected fallback not yet verified.",
+    "v0.7.2 signed build passed 27 Android unit tests, including four adaptive polling and battery/thermal policy tests. Backend audit 20 tests discovered, one platform-inapplicable skip."
   ],
   "outstanding": [
     {
@@ -47,7 +48,7 @@
       "priority": "P0",
       "state": "Testing",
       "title": "Foreground arrival notifications and first refresh",
-      "next": "Implemented foreground arrival observation, opt-in checking and refresh policy; 12 arrival and refresh unit tests passed. Actual connected-device notification acceptance remains outstanding."
+      "next": "Notification posting checks opt-in, OS permission and channel status; permission callback schedules work, repeated arrival metadata is not written again, foreground sync avoids concurrent background polling. Native Android notification test uses isolated mock arrivals only; connected arrival-to-notification remains outstanding."
     },
     {
       "id": "JT-006",
@@ -61,7 +62,7 @@
       "priority": "P1",
       "state": "To do",
       "title": "Production push and scheduler failover",
-      "next": "Use approved event delivery and JarvisAI placement; verify delivery, deduplication, health and resource limits."
+      "next": "Approved event-driven push remains necessary for timely screen-off notifications; retain 30-minute constrained WorkManager fallback, no permanent wake locks or battery exemption."
     },
     {
       "id": "JT-008",
@@ -110,7 +111,14 @@
       "priority": "P0",
       "state": "To do",
       "title": "Approved device enrolment and administrator device list",
-      "next": "Implement the authorised server/administrator-phone approval workflow in docs/device-enrolment.md, preserve manual key entry, verify pending and denial states, device possession and replay protections, non-expiring credential issuance, scope and explicit revocation. No live access-control change until approved provisioning path available."
+      "next": "Implement the authorised server/administrator-phone approval workflow in docs/device-enrolment.md, preserve manual key entry, verify pending and denial states, device possession and replay protections, non-expiring credential issuance, scope and explicit revocation. No live access-control change until approved provisioning path available. Owner requested installation and approval of the Fold5 and Claw emulator; emulator QA scope is mock-only, Fold5 intended scope is the three approved live groups plus mock. Record the request, not a fabricated approval. No deployed enrolment service currently exists."
+    },
+    {
+      "id": "JT-015",
+      "priority": "P1",
+      "state": "Testing",
+      "title": "Notification reliability and battery-conscious execution",
+      "next": "Verify Android permission and actual private mock notification posting on Claw and Fold5; test duplicate, baseline, hidden mock and opt-out suppression. Verify constrained WorkManager and no battery exemption. Profile real idle energy use and connected screen-off delivery once gateway and push are deployed."
     }
   ],
   "recommendations": [

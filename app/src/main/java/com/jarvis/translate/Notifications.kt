@@ -10,16 +10,37 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
+internal object NotificationDelivery {
+    const val ID=10
+    const val CHANNEL="updates"
+    fun allowed(c:Context):Boolean{
+        if(Build.VERSION.SDK_INT>=33&&c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return false
+        val nm=c.getSystemService(NotificationManager::class.java)
+        return nm.areNotificationsEnabled()&&nm.getNotificationChannel(CHANNEL)?.importance!=NotificationManager.IMPORTANCE_NONE
+    }
+    fun post(c:Context,decision:ArrivalPolicy.Result,optedIn:Boolean):Boolean{
+        if(!decision.notify||!optedIn||!allowed(c))return false
+        val nm=c.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL,"New messages",NotificationManager.IMPORTANCE_DEFAULT))
+        if(!allowed(c))return false
+        val intent=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify(ID,Notification.Builder(c,CHANNEL).setSmallIcon(R.drawable.ic_app).setContentTitle("Jarvis Translate").setContentText("New messages available").setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(intent).setAutoCancel(true).build());return true
+    }
+}
+
 internal object BackgroundUpdates {
     const val name="translation-batched-sync"
     private const val initial="translation-initial-sync"
-    private fun constraints()=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build()
+    @Volatile var foregroundPolling=false
+    internal fun constraints()=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build()
     fun enable(c:Context) {
+        if(!notificationOptIn(c)||!NotificationDelivery.allowed(c))return
         val request=PeriodicWorkRequestBuilder<UpdateWorker>(30,TimeUnit.MINUTES,10,TimeUnit.MINUTES).setConstraints(constraints()).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.MINUTES).build()
         WorkManager.getInstance(c).enqueueUniquePeriodicWork(name,ExistingPeriodicWorkPolicy.KEEP,request)
     }
-    fun syncNow(c:Context){val request=OneTimeWorkRequestBuilder<UpdateWorker>().setConstraints(constraints()).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build();WorkManager.getInstance(c).enqueueUniqueWork(initial,ExistingWorkPolicy.KEEP,request)}
-    fun disable(c:Context) { WorkManager.getInstance(c).cancelUniqueWork(name);WorkManager.getInstance(c).cancelUniqueWork(initial); c.getSystemService(NotificationManager::class.java).cancel(10);c.getSharedPreferences("updates",Context.MODE_PRIVATE).edit().clear().apply() }
+    fun syncNow(c:Context){if(!notificationOptIn(c)||!NotificationDelivery.allowed(c))return;val request=OneTimeWorkRequestBuilder<UpdateWorker>().setConstraints(constraints()).setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build();WorkManager.getInstance(c).enqueueUniqueWork(initial,ExistingWorkPolicy.KEEP,request)}
+    fun cancelSchedule(c:Context){WorkManager.getInstance(c).cancelUniqueWork(name);WorkManager.getInstance(c).cancelUniqueWork(initial)}
+    @Synchronized fun disable(c:Context) {cancelSchedule(c); c.getSystemService(NotificationManager::class.java).cancel(NotificationDelivery.ID);c.getSharedPreferences("updates",Context.MODE_PRIVATE).edit().clear().apply() }
     fun notificationOptIn(c:Context):Boolean {
         val cls=MainActivity::class.java.name;val name=if(cls.startsWith(c.packageName+"."))cls.removePrefix(c.packageName+".") else cls
         return c.getSharedPreferences(name,Context.MODE_PRIVATE).getBoolean("notifications",false)
@@ -34,19 +55,15 @@ internal object BackgroundUpdates {
         val p=c.getSharedPreferences("updates",Context.MODE_PRIVATE);val old=try{JSONObject(p.getString("seen","{}")?:"{}")}catch(_:Exception){JSONObject()};val previous=mutableMapOf<String,List<String>>()
         if(!baseline){val it=old.keys();while(it.hasNext()&&previous.size<100){val k=it.next();val a=old.optJSONArray(k)?:continue;previous[k]=(0 until minOf(a.length(),300)).map{a.optString(it)}}}
         val hidden=c.getSharedPreferences("preview_settings",Context.MODE_PRIVATE).getBoolean("mock_hidden",false);val decision=ArrivalPolicy.evaluate(previous,groups(j),hidden)
-        if(SessionStore.get(c)!=token)return;val seen=JSONObject();for((id,ids) in decision.seen)seen.put(id,JSONArray(ids));p.edit().putString("seen",seen.toString()).commit()
-        if(decision.notify&&!baseline&&notificationOptIn(c)){
-            if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
-            val nm=c.getSystemService(NotificationManager::class.java);nm.createNotificationChannel(NotificationChannel("updates","New messages",NotificationManager.IMPORTANCE_DEFAULT));val intent=PendingIntent.getActivity(c,0,Intent(c,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            nm.notify(10,Notification.Builder(c,"updates").setSmallIcon(R.drawable.ic_app).setContentTitle("Jarvis Translate").setContentText("New messages available").setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(intent).setAutoCancel(true).build())
-        }
+        if(SessionStore.get(c)!=token)return;val seen=JSONObject();for((id,ids) in decision.seen)seen.put(id,JSONArray(ids));val serialized=seen.toString()
+        if(p.getString("seen","{}")!=serialized&&!p.edit().putString("seen",serialized).commit())return
+        if(!baseline)NotificationDelivery.post(c,decision,notificationOptIn(c))
     }
 }
 class UpdateWorker(c:Context,p:WorkerParameters):Worker(c,p) {
     override fun doWork():Result {
-        val c=applicationContext; if(!BackgroundUpdates.notificationOptIn(c))return Result.success(); val token=SessionStore.get(c)?:return Result.success()
-        if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) return Result.success()
-        return try {val j=PrivateApi.get("/v1/updates",token);BackgroundUpdates.observe(c,j,token);Result.success()}
+        val c=applicationContext; if(BackgroundUpdates.foregroundPolling||!BackgroundUpdates.notificationOptIn(c)||!NotificationDelivery.allowed(c))return Result.success(); val token=SessionStore.get(c)?:return Result.success()
+        return try {val j=PrivateApi.get("/v1/updates",token);if(!isStopped)BackgroundUpdates.observe(c,j,token);Result.success()}
         catch(_:PrivateApi.Denied){ if(SessionStore.get(c)==token){SessionStore.clear(c);BackgroundUpdates.disable(c)};Result.success() } catch(_:Exception){Result.retry()}
     }
 }
