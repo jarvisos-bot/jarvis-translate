@@ -1,181 +1,71 @@
 {
   "project": "Jarvis Translate",
-  "goal": "Install the usable signed app on the Fold5 with a genuine approved read-only key for exactly three live staff groups and one isolated mock group. Verify automatic arrival, translation, display and notifications using newly injected messages exclusively in the mock group. Live WhatsApp groups must never receive writes, test messages, reactions or read receipts. Claw QA first. Verify server-primary processing, automatic on-device fallback on processing failure or excessive delay, and recovery without duplicate translations or notifications. QA and production application keys have no automatic expiry; access must remain explicitly revocable and replaceable. Prefer server-approved device enrolment on first launch, with manual server-issued key as an alternative.",
-  "baseline": "v0.7.3-development / Claw group-selector and native Keystore acceptance passed",
+  "goal": "Phone-only direct linked-device client, no always-on personal server. Genuine phone-number pairing, explicitly selected groups, read-only operations, local translation/voice, revision history, owner briefings, notifications and measured battery impact. No live group writes.",
+  "baseline": "0.8.0-local-development / Claw native archive and group-selector PASS / transport absent",
   "verified": [
-    "Claw Herdr space, direct SSH and emulator boot verified",
-    "Claw Android 35 x86-64: signed v0.7.0 APK installed; text 159 ms, Spanish voice 2184 ms, English voice 1355 ms; synthetic accuracy gate passed",
-    "Home1: 16 backend tests and actual isolated service inference passed; 7 Android unit tests passed",
-    "Read-only scope, denied writes, separated mock source and expired key checks tested locally",
-    "Herdr project panel installed, native check passed, pane focused and visually checked; cross-platform audit passed with 17 discovered backend tests, one platform-inapplicable skip on each OS",
-    "v0.7.1 dual-ABI acceptance build: 18 Android unit tests passed (six timestamp, five foreground-refresh, seven arrival-policy tests).",
-    "Claw v0.7.1 installed; native message timestamp rendering passed in Ecuador, UK summer date rollover and equivalent-offset legacy UTC cases; actual text 585 ms, Spanish voice 2383 ms, English voice 1213 ms. Instrumentation status PASS.",
-    "Fold5 v0.7.1: both signed acceptance APKs installed, native message timestamp tests passed, actual Spanish text 287 ms, Spanish voice 1635 ms, English voice 1282 ms; instrumentation PASS. No live key or live data used.",
-    "Non-expiring synthetic credential regression passed at simulated year 2100, including scope and explicit disable. 23 Android unit tests passed, including five new automatic fallback policy cases; signed development build passed. Connected fallback not yet verified.",
-    "v0.7.2 signed build passed 27 Android unit tests, including four adaptive polling and battery/thermal policy tests. Backend audit 20 tests discovered, one platform-inapplicable skip.",
-    "v0.7.2 signed APK and test APK installed on Claw emulator and Fold5. Both native NotificationManager mock delivery checks passed, including generic private content, baseline/hidden/opt-out suppression, deduplication, Android permission, network and battery-not-low constraints, and no battery exemption. Fold5 battery 21% at completion. No live key or message access tested.",
-    "Backend scheduler regression: 24 tests discovered, 23 passed and one platform-specific skip; mock-only queue priority, bounded audio fairness and missing-media handling verified.",
-    "Fold5 package inventory: old 0.2.0-preview demo, current isolated 0.7.2-development acceptance package and its instrumentation package. No connected production package or gateway. Mock-only selector backend test passed; 25 backend tests discovered, 24 passed and one platform-specific skip.",
-    "2026-12-05 10:22 UTC: documented WA collector health returned HTTP 200 / status ok; watchdog and collector mount-guard last runs successful. Direct container gateway health and journals not accessible under current identity. No bridge changes.",
-    "Device enrolment component: seven new synthetic-only tests use genuine ECDSA P-256 signatures, verify explicit approval, reader denial, scope limits, replay/concurrent claim, expiry of pending requests, non-expiring credential at year 2100, persistence and revocation. Backend suite 32 discovered, one platform-specific skip; 27 Android unit tests and signed development build passed.",
-    "Claw v0.7.3: checksum-matched signed APKs installed; native Android Keystore P-256 signing, persistent installation identity and purpose binding passed. Group selector native ordering, inline owner briefing, fixture description/image, missing-image labels and narrow/wide layout passed. Instrumentation status PASS; no live access."
+    "Legacy server and auth source preserved at b15761d on legacy-server-v0.7.3; active refactor removes the obsolete server runtime.",
+    "Local text and voice inference passed in the previous isolated builds; new build acceptance pending.",
+    "Public project evaluation: Doppel is closest but sends messages by default; Tether QR-only in reviewed documentation; WhatsMeow supports phone-number codes. No third-party app installed.",
+    "0.8.0: 17 current Android unit tests passed, including 9 archive policy tests. Signed builds and Claw native archive/selector instrumentation PASS: Android Keystore encrypted payload reopen, observed edits/deletion, no recovery of unknown deleted originals, scope and ephemeral filtering, deleted content excluded from briefing, native sorting and image fixture. No live access."
   ],
   "outstanding": [
     {
-      "id": "JT-001",
-      "priority": "P0",
-      "state": "Blocked",
-      "title": "Provision approved private gateway and scoped application identity",
-      "next": "2026-12-05: documented WA collector health returned HTTP 200/status ok; recent watchdog and mount guard exits successful. Translate gateway has no listener and authorised credential issuance path is unavailable. Do not restart or re-pair WhatsApp to fix missing Translate enrolment. Obtain approved private TLS deployment and administrator enrolment service."
-    },
-    {
-      "id": "JT-002",
-      "priority": "P0",
-      "state": "Blocked",
-      "title": "Complete Claw to Fold5 ADB pairing",
-      "next": "Complete the phone's one-time trust approval directly on the Claw. Existing Home1 pairing remains independent."
-    },
-    {
-      "id": "JT-003",
-      "priority": "P0",
-      "state": "Blocked",
-      "title": "Full connected-app acceptance",
-      "next": "Requires approved live gateway and genuine scoped key. Read the three live groups only. Inject fresh text/audio solely into the separate mock group. Verify server-primary processing, deliberate inference failure with local fallback, recovery, original/English rendering and actual notifications; never treat access denial as a fallback trigger."
-    },
-    {
-      "id": "JT-004",
+      "id": "JT-LOCAL-001",
       "priority": "P0",
       "state": "Done",
-      "title": "Fold5 Whisper Base acceptance",
-      "next": "Fold5 v0.7.1 isolated model and native UI acceptance passed; broader quality fixtures tracked separately in JT-R05."
+      "title": "Remove legacy server/auth and verify local archive",
+      "next": "Retired server code and auth dependencies removed from active tree; verified rollback branch preserved. 17 Android unit tests passed. Signed checksum-matched APKs installed on Claw and native encrypted archive, revisions/deletion, scope exclusion, briefing and group-selector tests passed."
     },
     {
-      "id": "JT-005",
+      "id": "JT-LOCAL-002",
       "priority": "P0",
-      "state": "Testing",
-      "title": "Foreground arrival notifications and first refresh",
-      "next": "Native Android notification posting passed on Claw and Fold5, including permission, private content and duplicate suppression. Authenticated mock arrival-to-notification and connected screen-off delivery still blocked by live gateway provisioning."
+      "state": "Blocked",
+      "title": "Audited direct WhatsApp transport, both Android ABIs",
+      "next": "Actual direct protocol adapter is absent. Go and clang are installed; gomobile and Android NDK not installed. Obtain and review reproducible native build and protocol behaviour before test-account linking. No remote ADB re-pairing is needed for Fold5; existing authorised Home1 connection is healthy."
     },
     {
-      "id": "JT-006",
-      "priority": "P1",
-      "state": "Testing",
-      "title": "Bound processing latency and prioritise text fairly",
-      "next": "Single-lane scheduler now prioritises queued text, gives eligible audio a turn after at most three attempted texts, rotates sources, and drains backlog with bounded 200 ms spacing. Four new regression tests passed; isolated mock-only actual-model benchmark updated but rerun blocked by container access. In-flight audio is non-preemptible; production latency not verified."
+      "id": "JT-LOCAL-003",
+      "priority": "P0",
+      "state": "To do",
+      "title": "Same-phone genuine code pairing and selected group discovery",
+      "next": "User-performed official WhatsApp confirmation on dedicated test account after transport review. Never request or submit a code remotely; no mock pairing claim."
     },
     {
-      "id": "JT-007",
+      "id": "JT-LOCAL-004",
+      "priority": "P0",
+      "state": "To do",
+      "title": "Live receive and read-only verification",
+      "next": "Test selected test-group metadata, messages, voice, observed edits/deletes, protocol side effects and reconnect."
+    },
+    {
+      "id": "JT-LOCAL-005",
       "priority": "P1",
       "state": "To do",
-      "title": "Production push and scheduler failover",
-      "next": "Approved event-driven push remains necessary for timely screen-off notifications; retain 30-minute constrained WorkManager fallback, no permanent wake locks or battery exemption."
+      "title": "Local translation queue, media retention and battery",
+      "next": "Integrate automatic local processing with verified source, bounded retention, explicit purge, audio storage/playback, notification opt-in, power limits and actual screen-off tests."
     },
     {
-      "id": "JT-008",
-      "priority": "P1",
-      "state": "Testing",
-      "title": "Group briefings and contextual notes",
-      "next": "Owner-focused briefing extracts added to group selector and conversation. Configure the approved owner name privately; prioritise explicit owner mentions, approvals, staffing/opening hours, cash, supplies, problems and deadlines. Bounded 24-hour translated source extracts, no invented decisions. Richer context and live-source acceptance remain outstanding."
-    },
-    {
-      "id": "JT-009",
-      "priority": "P1",
-      "state": "To do",
-      "title": "Pagination, bounded history and media compatibility",
-      "next": "Test same-timestamp pagination, Opus voice notes, retention, longer recordings and large group loads."
-    },
-    {
-      "id": "JT-010",
+      "id": "JT-LOCAL-006",
       "priority": "P0",
       "state": "Blocked",
-      "title": "Publish usable signed release",
-      "next": "Only after connected and device acceptance gates pass and release approval is recorded. Current public preview is not connected."
-    },
-    {
-      "id": "JT-011",
-      "priority": "P1",
-      "state": "Done",
-      "title": "Claw SQLite regression-test cleanup",
-      "next": "Fixed explicit connection closure and platform-specific configuration-security checks; audit passed on both hosts."
-    },
-    {
-      "id": "JT-012",
-      "priority": "P1",
-      "state": "Done",
-      "title": "Conditional local and Ecuador message timestamps",
-      "next": "Six unit tests and native message view checks on Claw and Fold5 passed. Equal offset deduplication, UK DST, date rollover and legacy UTC verified."
-    },
-    {
-      "id": "JT-013",
-      "priority": "P0",
-      "state": "Testing",
-      "title": "Automatic server-to-device fallback and recovery acceptance",
-      "next": "Implemented foreground automatic local fallback for observed pending text (5 s) and audio (10 s), or processing_failed immediately, on unchanged successful scoped updates. One job per observed content version, bounded memory, existing model/battery/thermal safeguards and opt-out. Five new policy unit tests passed; connected mock failure/recovery and device acceptance pending. No fallback on denied access or failed gateway fetch."
-    },
-    {
-      "id": "JT-014",
-      "priority": "P0",
-      "state": "Blocked",
-      "title": "Approved device enrolment and administrator device list",
-      "next": "Isolated device registry and native Android Keystore identity passed cryptographic backend tests and actual Claw instrumentation. Still requires approved administrator integration, HTTPS enrolment endpoints, app request/approval screen and credential lookup integration. No live enrolment service or real device credential issued."
-    },
-    {
-      "id": "JT-015",
-      "priority": "P1",
-      "state": "Testing",
-      "title": "Notification reliability and battery-conscious execution",
-      "next": "Both devices passed native mock notification, opt-out, hidden group, deduplication and WorkManager network/battery constraints. Neither app is exempted from battery optimisation. Real idle energy profiling and screen-off push acceptance remain outstanding."
-    },
-    {
-      "id": "JT-016",
-      "priority": "P1",
-      "state": "Testing",
-      "title": "Real group metadata, activity ordering and inline owner briefings",
-      "next": "Claw v0.7.3 native selector passed newest-first ordering, inline owner briefing, exact fixture descriptions, fixture bitmap rendering, missing-image labels, mock labels and 320/600 dp layouts. Live metadata requires approved gateway; Fold5 remains on v0.7.2 isolated build to avoid another disconnected preview."
+      "title": "Usable Fold5 connected release",
+      "next": "Requires approved transport and actual test-account acceptance. Do not install another disconnected preview on Fold5."
     }
   ],
   "recommendations": [
     {
-      "id": "JT-R01",
+      "id": "JT-LOCAL-R1",
+      "revision": 1,
+      "priority": "P0",
+      "title": "Minimal audited native WhatsMeow adapter",
+      "reason": "Phone-number pairing, no separate server; review dependencies and protocol read-only behaviour before linking."
+    },
+    {
+      "id": "JT-LOCAL-R2",
       "revision": 1,
       "priority": "P1",
-      "title": "Keep Whisper Base as the default phone model",
-      "reason": "Tiny failed a Spanish opening-time test. Base passed the same fixture on the Claw; validate on the Fold5 and realistic Ecuadorian recordings."
-    },
-    {
-      "id": "JT-R02",
-      "revision": 1,
-      "priority": "P1",
-      "title": "Use local OPUS-MT for ordinary translations",
-      "reason": "Reduce paid model calls and avoid a second speech pass; reserve contextual inference for messages that actually require it."
-    },
-    {
-      "id": "JT-R03",
-      "revision": 1,
-      "priority": "P1",
-      "title": "Prioritise short text and bounded audio fairness",
-      "reason": "Avoid text waiting behind expensive voice recognition while guaranteeing older audio gets processed."
-    },
-    {
-      "id": "JT-R04",
-      "revision": 1,
-      "priority": "P1",
-      "title": "Adopt event-driven private notifications",
-      "reason": "Foreground polling and 30-minute WorkManager fallback are not guaranteed real-time delivery. Select an approved push mechanism before production."
-    },
-    {
-      "id": "JT-R05",
-      "revision": 1,
-      "priority": "P2",
-      "title": "Build a broader bilingual quality suite",
-      "reason": "Use synthetic accented Spanish, slang, names, times, noisy Opus clips, edits and reconnect tests. Measure accuracy before changing the preferred model."
-    },
-    {
-      "id": "JT-R06",
-      "revision": 1,
-      "priority": "P2",
-      "title": "Make QA reproducible on the Claw",
-      "reason": "Use the existing emulator, signed APK checks, actual instrumented acceptance and project-local evidence. No routine paid AI health checks."
+      "title": "Bounded local retention",
+      "reason": "Keep observed ordinary message revisions only for explicitly selected groups with transparent retention and purge; exclude ephemeral content."
     }
   ]
 }

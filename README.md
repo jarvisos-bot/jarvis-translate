@@ -1,33 +1,21 @@
-# Jarvis Translate (Android)
+# Jarvis Translate — phone-only Android client
 
-Read-only bilingual group conversations: original text or voice transcription first, English immediately below, identifiable senders, timestamps and original audio playback. English originals are not duplicated. Every text and voice message uses the phone timezone; mainland Ecuador time is shown separately only when its date/time differs. No message composer, sending, reactions, read receipts or WhatsApp account operations.
+Read-only Spanish/English translations, voice transcription, owner briefings and local history for explicitly selected WhatsApp groups. The goal is to remove all dependence on a continuously running personal server. WhatsApp's own network is still required for receiving new messages.
 
-This is an early client, not a live service. A separate private gateway, app-specific JarvisAuth registration, signed APK and end-to-end access tests are required. No live conversations, group names, member names, account allowlists, credentials or production configuration are in this repository.
+Current development build: 0.8.0-local-development. Local encrypted archive, revision tracking, local models and group UI are implemented; direct WhatsApp transport and live phone-number pairing are not implemented. No real WhatsApp credentials or conversation data are bundled. The isolated QA app can open synthetic archive examples; production must not invent live groups or linking codes.
 
 ## Build
 
-JDK 17+, Android SDK 36, Gradle 8.11.1. Configure your own HTTPS endpoints:
+JDK 17+, Android SDK 36, Gradle 8.11.1. Fetch the pinned speech runtime using the existing documented fetch script. Use `gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PacceptanceTest=true` for isolated development acceptance. The `.acceptance` app is separate from the future connected package. Old server and demo build flags are rejected. No API keys or JarvisAuth required by this architecture.
 
-```
-gradle :app:assembleDebug -PauthBase=https://auth.example.org -PapiBase=https://translate.example.org
-```
+## Controls
 
-An unconfigured build fails closed at sign-in. It does not contain a demo authentication bypass. The Google account chooser uses Android Credential Manager and a server-issued nonce. Session storage uses Android Keystore AES-GCM; no chat cache is retained. See [private gateway contract](docs/gateway.md) and [notification design](docs/notifications.md).
+- Receive-only app interface; no WhatsApp composer, reply, reaction, read receipt or membership controls.
+- Real transport must be independently reviewed for protocol-side behaviour before linking; necessary protocol delivery acknowledgements are not the same as user-visible read receipts. Do not claim read-only compliance solely from UI controls.
+- Explicit group selection, private encrypted content, observed revisions and optional retained ordinary-message history. Exclude view-once and disappearing messages. No recovery claims for content never received. No broad archive of unselected groups.
+- Keep all injected messages within isolated synthetic fixtures; first live test on a dedicated test account, with user-performed WhatsApp linking.
+- Local ML Kit and Whisper Base. Pause expensive inference at low battery, in battery saver, when thermally constrained or when not interactive. No idle server polling. Future transport background use must be measured, not assumed.
 
-For a separate synthetic preview build, see [demo documentation](docs/demo.md). API-key sign-in in the regular app validates a scoped key against the private gateway before storing it; it is not a substitute for server authorization.
+## Project control
 
-## Project control and QA
-
-- [Project board](docs/project-board.json): evidence-backed completed checks, outstanding release gates and prioritised recommendations.
-- [Changelog](CHANGELOG.md): verified changes, versions and limitations.
-- [Device acceptance](docs/device-acceptance.md): Claw emulator first, then Fold5. A successful build or model test is not full connected-app acceptance.
-- [Deployment readiness](docs/deployment-readiness.md): separate approved production access and release workflow.
-- [Project panel](tools/herdr-project-panel/README.md): project-scoped Herdr mod, saved recommendation decisions and deterministic audit.
-
-The normal development policy is to discover concrete breakfixes, fix eligible defects, run regression tests and record evidence. Proposed changes needing an owner decision are kept separate from defects. A recommendation approval is not a credential grant, ACL modification, device pairing or production release approval. Do not bypass authentication or other controls. Routine QA should use deterministic checks rather than paid AI tokens.
-
-- [Device enrolment design](docs/device-enrolment.md): server-issued non-expiring keys, preferred first-launch administrator approval, individual revocation and explicit read-only scopes. Includes a tested isolated registry and Android device proof component; not a deployed login endpoint.
-
-### Build identity
-
-The connected app package is `com.jarvis.translate` (Jarvis Translate). `com.jarvis.translate.acceptance` is the isolated Jarvis Translate QA package; its test runner is separate and not a second user app. `com.jarvis.translate.demo` is Jarvis Translate Demo, a fictional offline preview. Old installed previews may retain their previous labels until updated or explicitly removed. Only an authorised connected package can display genuine WhatsApp group metadata and messages.
+See [direct client evaluation](docs/direct-client.md), [device acceptance](docs/device-acceptance.md), [release readiness](docs/deployment-readiness.md), [project board](docs/project-board.json), [changelog](CHANGELOG.md), and [Herdr project panel](tools/herdr-project-panel/README.md). The retired server code, tests and prior documents are preserved in verified Git branch `legacy-server-v0.7.3` at b15761d. No existing infrastructure bridge, server data or phone installations were deleted by the refactor.

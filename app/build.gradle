@@ -3,25 +3,20 @@ android {
   namespace 'com.jarvis.translate'
   compileSdk 36
   defaultConfig {
+    if (project.findProperty('apiBase') || project.findProperty('authBase') || project.findProperty('mockDemo')) throw new GradleException('Legacy server and demo build flags are retired')
     applicationId 'com.jarvis.translate'
-    def demo = project.findProperty('mockDemo') == 'true'
     def acceptance = project.findProperty('acceptanceTest') == 'true'
-    manifestPlaceholders = [appLabel: acceptance ? 'Jarvis Translate QA' : (demo ? 'Jarvis Translate Demo' : 'Jarvis Translate')]
+    manifestPlaceholders = [appLabel: acceptance ? 'Jarvis Translate Local QA' : 'Jarvis Translate']
     buildConfigField 'boolean', 'ACCEPTANCE_TEST', acceptance ? 'true' : 'false'
-    if (demo) applicationIdSuffix '.demo'
     if (project.findProperty('acceptanceTest') == 'true') {
-      if (project.findProperty('mockDemo') == 'true' || project.findProperty('apiBase') || project.findProperty('authBase')) throw new GradleException('Acceptance build must be isolated from live services')
       applicationIdSuffix '.acceptance'
       ndk { abiFilters 'arm64-v8a', 'x86_64' }
     }
     testInstrumentationRunner 'com.jarvis.translate.AcceptanceRunner'
-    buildConfigField 'boolean', 'MOCK_DEMO', (project.findProperty('mockDemo') == 'true' ? 'true' : 'false')
     minSdk 28
     targetSdk 35
-    versionCode 10
-    versionName '0.7.3-development'
-    buildConfigField 'String', 'AUTH_BASE', '"' + (project.findProperty('authBase') ?: '') + '"'
-    buildConfigField 'String', 'API_BASE', '"' + (project.findProperty('apiBase') ?: '') + '"'
+    versionCode 11
+    versionName '0.8.0-local-development'
   }
   buildFeatures { buildConfig true }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
@@ -29,14 +24,14 @@ android {
 }
 dependencies {
   testImplementation 'junit:junit:4.13.2'
+  // Preserve the previously tested cached AndroidX versions after removing server dependencies.
+  implementation 'androidx.core:core-ktx:1.15.0'
+  implementation 'androidx.tracing:tracing:1.2.0'
+  implementation 'androidx.annotation:annotation-experimental:1.4.1'
   implementation files('libs/sherpa-onnx-2.0.3.aar')
   implementation 'com.google.mlkit:translate:17.0.3'
   implementation 'com.google.mlkit:language-id:17.0.6'
   implementation 'androidx.activity:activity-ktx:1.10.1'
   implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.9.0'
-  implementation 'androidx.credentials:credentials:1.5.0'
-  implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
-  implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
   implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
-  implementation 'androidx.work:work-runtime-ktx:2.10.1'
 }

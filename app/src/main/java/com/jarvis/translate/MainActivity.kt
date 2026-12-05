@@ -1,93 +1,83 @@
 package com.jarvis.translate
 
-import android.Manifest
 import android.os.Bundle
-import android.os.Build
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.view.WindowManager
 import android.view.View
+import android.view.WindowManager
 import android.widget.*
-import android.media.MediaPlayer
 import androidx.activity.ComponentActivity
-import androidx.credentials.CredentialManager
-import androidx.credentials.CustomCredential
-import androidx.credentials.GetCredentialRequest
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Job
 import org.json.JSONObject
-import java.util.UUID
+import org.json.JSONArray
+import com.jarvis.translate.MessageArchivePolicy.Event
+import com.jarvis.translate.MessageArchivePolicy.Change
+import com.jarvis.translate.MessageArchivePolicy.Result
+import com.jarvis.translate.MessageArchivePolicy.Decision
+import com.jarvis.translate.MessageArchivePolicy.Message
+import com.jarvis.translate.MessageArchivePolicy.Revision
 
-class MainActivity:ComponentActivity() {
+class MainActivity:ComponentActivity(){
     private lateinit var root:LinearLayout
-    private val ui by lazy { ChatUi(this) }
-    private val groupCache=mutableMapOf<String,JSONObject>()
-    private val groupPhotos=mutableMapOf<String,android.graphics.Bitmap>()
-    private val groupPhotoVersions=mutableMapOf<String,String>()
-    private var token:String?=null
-    private var localJob:kotlinx.coroutines.Job?=null
-    private val fallbackPolicy=LocalFallbackPolicy()
-    private val autoCandidates=mutableListOf<()->Boolean>()
-    private data class LocalResult(val original:String,val english:String,val language:String,val elapsed:Long)
-    private val localResults=object:LinkedHashMap<String,LocalResult>(101,.75f,true){override fun removeEldestEntry(eldest:MutableMap.MutableEntry<String,LocalResult>?)=size>100}
-    private var player:MediaPlayer?=null
-    private var audioFile:java.io.File?=null
+    private val ui by lazy{ChatUi(this)}
+    private val archive by lazy{LocalArchive(this,BuildConfig.ACCEPTANCE_TEST)}
     private var generation=0
     private var backAction:(()->Unit)?=null
-    private var foregroundRefresh:(()->Unit)?=null
     private var pickedSpeech:((android.net.Uri)->Unit)?=null
-    private val speechPicker=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->val callback=pickedSpeech;pickedSpeech=null;if(uri!=null)callback?.invoke(uri)}
     private var offlineTranslator:com.google.mlkit.nl.translate.Translator?=null
-    private var foregroundRevision:String?=null
-    private val dark=Color.rgb(16,27,32); private val panel=Color.rgb(29,44,51); private val accent=Color.rgb(117,227,191)
-    private val deviceKey by lazy { getPreferences(MODE_PRIVATE).let { p -> p.getString("device",null)?:UUID.randomUUID().toString().also { p.edit().putString("device",it).apply() } } }
-    override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){val action=backAction;if(action!=null)action()else{isEnabled=false;onBackPressedDispatcher.onBackPressed();isEnabled=true}}}); window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE); if(!BuildConfig.MOCK_DEMO && getPreferences(MODE_PRIVATE).getBoolean("protect_screenshots",false)) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE); cacheDir.listFiles()?.filter{it.name.startsWith("voice-")||it.name.startsWith("local-speech-")}?.forEach{it.delete()}; token=SessionStore.get(this); startForegroundSync(); if(BuildConfig.MOCK_DEMO) demoGroups() else if(token==null) login() else groups() }
-    override fun onStop(){super.onStop();localJob?.cancel();stopAudio()}
-    override fun onDestroy(){offlineTranslator?.close();offlineTranslator=null;stopAudio();super.onDestroy()}
-    override fun onResume(){super.onResume();if(token!=null&&!BuildConfig.MOCK_DEMO){if(BackgroundUpdates.notificationOptIn(this)&&NotificationDelivery.allowed(this))BackgroundUpdates.enable(this)else BackgroundUpdates.cancelSchedule(this)}}
-    override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==10&&token!=null){if(NotificationDelivery.allowed(this)){BackgroundUpdates.enable(this);BackgroundUpdates.syncNow(this)}else BackgroundUpdates.cancelSchedule(this)}}
-    private fun startForegroundSync(){
-        if(BuildConfig.MOCK_DEMO||!PrivateApi.configured())return
-        lifecycleScope.launch{repeatOnLifecycle(Lifecycle.State.RESUMED){
-            var unchanged=0;var failures=0;BackgroundUpdates.foregroundPolling=true
-            try{while(true){
-                val t=token
-                if(t==null){delay(3000);continue}
-                delay(PowerPolicy.pollDelayMs(DevicePower.state(this@MainActivity),unchanged,failures))
-                if(token!=t)continue
-                val power=DevicePower.state(this@MainActivity)
-                if(!power.connected||!power.interactive)continue
-                try{
-                    val update=withContext(Dispatchers.IO){PrivateApi.get("/v1/updates",t).also{BackgroundUpdates.observe(this@MainActivity,it,t)}}
-                    if(token!=t)continue;failures=0;val revision=update.getString("revision");val previous=foregroundRevision
-                    if(ForegroundRefreshPolicy.shouldRefresh(previous,revision,foregroundRefresh!=null,player!=null,localJob?.isActive==true)){unchanged=0;foregroundRevision=revision;foregroundRefresh?.invoke()}
-                    else if(previous==revision){unchanged=(unchanged+1).coerceAtMost(20);if(player==null&&localJob?.isActive!=true&&getPreferences(MODE_PRIVATE).getBoolean("automatic_local_backup",true)&&PowerPolicy.allowInference(power)){if(autoCandidates.firstOrNull{it()}!=null)unchanged=0}}
-                }catch(_:PrivateApi.Denied){if(token==t)signOut()}
-                catch(e:kotlinx.coroutines.CancellationException){throw e}
-                catch(_:Exception){failures=(failures+1).coerceAtMost(8)}
-            }}finally{BackgroundUpdates.foregroundPolling=false}
-        }}
+    private var processing:Job?=null
+    private val speechPicker=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->val cb=pickedSpeech;pickedSpeech=null;if(uri!=null)cb?.invoke(uri)}
+    private fun dp(n:Int)=ui.dp(n)
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){val cb=backAction;if(cb!=null)cb()else{isEnabled=false;onBackPressedDispatcher.onBackPressed();isEnabled=true}}});groups()}
+    override fun onStop(){super.onStop();processing?.cancel()}
+    override fun onDestroy(){processing?.cancel();offlineTranslator?.close();archive.close();super.onDestroy()}
+    private fun groupShell(title:String,subtitle:String){
+        backAction=null;pickedSpeech=null;processing?.cancel();offlineTranslator?.close();offlineTranslator=null;generation++;root=ui.col();root.setBackgroundColor(ui.bg);root.fitsSystemWindows=true;setContentView(root)
+        val header=ui.col(16);header.setBackgroundColor(ui.toolbar);header.addView(ui.text(title,26f,ui.white,true));ui.add(header,ui.text(subtitle,12f,ui.green),6);root.addView(header);root.addView(ui.divider())
     }
-    private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
-    private fun box()=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(14),dp(10),dp(14),dp(10))}
-    private fun label(s:String,size:Float=16f,color:Int=Color.WHITE,heavy:Boolean=false)=TextView(this).apply{text=s;textSize=size;setTextColor(color);if(heavy)setTypeface(null,Typeface.BOLD);setPadding(0,dp(4),0,dp(4));setTextIsSelectable(true)}
-    private fun button(s:String,action:()->Unit)=Button(this).apply{text=s;isAllCaps=false;setOnClickListener{action()}}
-    private fun screen(title:String,subtitle:String){stopAudio();root=box().apply{setBackgroundColor(dark);fitsSystemWindows=true};setContentView(root);root.addView(label(title,25f,Color.WHITE,true));root.addView(label(subtitle,13f,accent))}
-    private fun login(note:String="Connect using your authorised read-only API key."){
-        foregroundRefresh=null;foregroundRevision=null;backAction=null;generation++;token=null;groupShell(if(BuildConfig.ACCEPTANCE_TEST)"Jarvis Translate QA" else "Jarvis Translate",if(BuildConfig.ACCEPTANCE_TEST)"ISOLATED QA · ${BuildConfig.VERSION_NAME} · NOT CONNECTED" else "NOT CONNECTED")
-        val content=list();ui.add(content,ui.text("Connect to your groups",23f,ui.white,true),12);ui.add(content,ui.text(if(PrivateApi.configured())note else "The private group gateway has not been provisioned. Real conversations are unavailable in this build.",14f,ui.muted),8);val key=EditText(this).apply{hint="Enter read-only API key";setHintTextColor(ui.muted);setTextColor(ui.white);setSingleLine(true);inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO;setPadding(dp(14),dp(14),dp(14),dp(14));background=ui.round(ui.bubble,14);isEnabled=PrivateApi.configured()};ui.add(content,key,16);val connect=ui.action("Connect", "Verify read-only API key"){val value=key.text.toString().trim();key.text.clear();if(value.isNotEmpty())verifyKey(value)};connect.isEnabled=PrivateApi.configured();connect.alpha=if(connect.isEnabled)1f else .45f;ui.add(content,connect,8);ui.add(content,ui.text("Access is limited to explicitly approved groups. No WhatsApp messages can be sent.",12f,ui.muted),6);ui.add(content,ui.divider(),16);ui.add(content,ui.action("Offline models & local translation"){localModels()},12)
+    private fun list():LinearLayout{val s=ScrollView(this);val c=ui.col(12);s.addView(c);root.addView(s,LinearLayout.LayoutParams(-1,0,1f));return c}
+    private fun groups(){
+        groupShell(if(BuildConfig.ACCEPTANCE_TEST)"Jarvis Translate Local QA" else "Jarvis Translate","PHONE ONLY · NO SERVER · DIRECT LINK NOT AVAILABLE")
+        val c=list();ui.add(c,ui.text("WhatsApp connection not linked",19f,ui.white,true),8);ui.add(c,ui.text("Direct linked-device transport is still under development. There is no API-key login or Home1 dependency. Only explicitly selected groups will be archived.",13f,ui.muted),6)
+        ui.add(c,ui.action("WhatsApp linked-device setup"){linkSetup()},8)
+        ui.add(c,ui.action("Offline translation & voice models"){localModels()},8)
+        if(BuildConfig.ACCEPTANCE_TEST)ui.add(c,ui.action("Open synthetic archive test"){seedFixture()},6)
+        val slot=ui.col();ui.add(c,slot,12);val g=generation;lifecycleScope.launch{try{val data=withContext(Dispatchers.IO){archive.groups().map{Triple(it,archive.latest(it.id),OwnerBriefing.build(it.owner,archive.messages(it.id,64)))}.sortedWith(compareByDescending<Triple<LocalArchive.Group,Long?,JSONObject>>{it.second?:Long.MIN_VALUE}.thenBy{it.first.name.lowercase()})};if(g==generation){if(data.isEmpty())ui.add(slot,ui.text("No selected groups.",15f,ui.muted),10);for((group,ts,briefing) in data){val o=groupJson(group,ts,briefing);slot.addView(ui.groupRow(o,null){conversation(group.id)});slot.addView(ui.groupBriefing(o){conversation(group.id)});slot.addView(ui.divider())}}}catch(_:Exception){if(g==generation)ui.add(slot,ui.text("Local archive unavailable. No data has been reset.",14f,ui.muted),8)}}
     }
-    private fun verifyKey(candidate:String){if(!PrivateApi.configured()||BuildConfig.MOCK_DEMO)return;val g=++generation;lifecycleScope.launch{try{val initial=withContext(Dispatchers.IO){PrivateApi.get("/v1/groups",candidate);PrivateApi.get("/v1/updates",candidate)};if(g!=generation)return@launch;SessionStore.save(this@MainActivity,candidate);token=candidate;foregroundRevision=initial.getString("revision");BackgroundUpdates.observe(this@MainActivity,initial,candidate,true);BackgroundUpdates.enable(this@MainActivity);groups()}catch(_:Exception){if(g==generation)login("API key rejected or gateway unavailable.")}}}
+    private fun linkSetup(){
+        groupShell("Link your WhatsApp account","DIRECT PHONE CONNECTION · NOT LINKED");backAction={groups()};val c=list();ui.add(c,ui.action("‹ Back to groups"){groups()});ui.add(c,ui.text("Link with phone number",21f,ui.white,true),12)
+        ui.add(c,ui.text("This is the planned same-device pairing flow. The direct transport is not installed in this build, so a genuine linking code cannot be requested yet.",14f,ui.muted),6)
+        ui.add(c,ui.text("1. When available, request a code in Jarvis Translate.\n2. Open WhatsApp → Linked devices → Link a device → Link with phone number instead.\n3. Verify the device name and enter the eight-character code yourself.\n4. Return here and select the groups to archive.",14f),14)
+        ui.add(c,ui.text("Unofficial linked-device clients can lead to account restrictions. First test using a separate account. Never share your linking code with another person or enter it into a chat.",13f,ui.muted),12)
+        val button=ui.action("Request linking code (transport unavailable)"){};button.isEnabled=false;button.alpha=.5f;ui.add(c,button,10)
+        ui.add(c,ui.action("Open official WhatsApp"){val intent=packageManager.getLaunchIntentForPackage("com.whatsapp");if(intent==null)Toast.makeText(this,"Official WhatsApp not available",Toast.LENGTH_SHORT).show()else startActivity(intent)},6)
+    }
+    private fun groupJson(group:LocalArchive.Group,ts:Long?,briefing:JSONObject):JSONObject=JSONObject().put("id",group.id).put("name",group.name).put("description",group.description).put("is_mock",group.mock).put("latest_message_ms",ts?:JSONObject.NULL).put("avatar_available",false).put("briefing",briefing)
+    private fun seedFixture(){
+        check(BuildConfig.ACCEPTANCE_TEST);val g=generation;lifecycleScope.launch{try{withContext(Dispatchers.IO){val group=LocalArchive.Group("fixture-barber","Synthetic test group","Fictional conversation for local QA","Owner",retainHistory=true,mock=true);archive.select(group);if(archive.latest(group.id)==null){val t=System.currentTimeMillis()-180000;archive.ingest(Event(group.id,"fixture-1","fixture-message",Change.MESSAGE,t,t,"Fixture staff","text","Mañana abrimos a las ocho."));archive.ingest(Event(group.id,"fixture-1","fixture-edit",Change.EDIT,t,t+60000,"Fixture staff","text","Mañana abrimos a las nueve."));archive.ingest(Event(group.id,"fixture-2","fixture-message-2",Change.MESSAGE,t+120000,t+120000,"Fixture staff","text","Please confirm the delivery."));archive.ingest(Event(group.id,"fixture-2","fixture-delete",Change.DELETE,t+120000,t+180000,"Fixture staff","text",""))}};if(g==generation)groups()}catch(_:Exception){Toast.makeText(this@MainActivity,"Archive test failed",Toast.LENGTH_SHORT).show()}}
+    }
+    private fun conversation(id:String){
+        groupShell("Local conversation","READ ONLY · ARCHIVED ON THIS DEVICE");backAction={groups()};val c=list();ui.add(c,ui.action("‹ Back to groups"){groups()});val g=generation
+        lifecycleScope.launch{try{val data=withContext(Dispatchers.IO){val group=archive.getGroup(id)?:error("Group not selected");Triple(group,archive.latest(id),archive.messages(id))};if(g!=generation)return@launch
+            ui.add(c,ui.text(data.first.name,20f,ui.white,true),8);ui.add(c,ui.text(data.first.description.ifBlank{"No group description provided"},13f,ui.muted),6);ui.add(c,ui.text(if(data.first.retainHistory)"Revision history enabled" else "Revision history disabled",12f,ui.green),4)
+            if(data.third.isEmpty())ui.add(c,ui.text("No archived messages.",14f,ui.muted),10)
+            for(m in data.third){val r=m.current;val o=JSONObject().put("id",m.messageId).put("sender",m.sender.ifBlank{"Unknown sender"}).put("timestamp_ms",m.messageMs).put("kind",m.kind).put("original",r?.original.orEmpty()).put("english",r?.english.orEmpty()).put("language",r?.language.orEmpty()).put("status",if(m.deletedAt!=null)"deleted" else if(m.revisions.size>1)"edited" else if(r?.english.isNullOrBlank())"translation pending" else "ready");ui.message(c,o){}
+                if(m.deletedAt!=null)ui.add(c,ui.text(if(r==null)"Deletion observed; original content not available." else "Deletion observed after receipt. Archived content retained by local policy.",12f,ui.muted),2,6)
+                if(m.revisions.size>1)ui.add(c,ui.action("Revision history (${m.revisions.size})"){history(m)},2)
+                if(m.deletedAt==null&&m.kind=="text"&&r!=null&&r.english.isBlank())ui.add(c,ui.action("Translate on this device"){translate(id,m,r,g)},2,6)
+            }
+        }catch(_:Exception){if(g==generation)ui.add(c,ui.text("Unable to open the local archive.",14f,ui.muted),10)}}
+    }
+    private fun translate(id:String,m:Message,r:Revision,g:Int){
+        if(processing?.isActive==true)return
+        if(!PowerPolicy.allowInference(DevicePower.state(this))){Toast.makeText(this,"Translation paused to protect battery or temperature",Toast.LENGTH_SHORT).show();return}
+        processing=lifecycleScope.launch{try{val result=withContext(Dispatchers.IO){LocalText.translate(r.original);};withContext(Dispatchers.IO){archive.translated(id,m.messageId,r.eventId,r.original,result.english,result.language)};if(g==generation)conversation(id)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){if(g==generation)Toast.makeText(this@MainActivity,"Local translation unavailable. Check Models.",Toast.LENGTH_SHORT).show()}}
+    }
+    private fun history(m:Message){val content=ui.col(14);for(r in m.revisions){ui.add(content,ui.text(r.change.name.lowercase().replaceFirstChar{it.uppercase()}+" · "+MessageTimes.display(r.at,"",java.time.ZoneId.systemDefault()).joinToString(" · "),12f,ui.green),10);ui.add(content,ui.text(r.original,15f),4);if(r.english.isNotBlank()&&r.english!=r.original)ui.add(content,ui.text(r.english,14f),4)};val scroll=ScrollView(this).apply{addView(content)};android.app.AlertDialog.Builder(this).setTitle("Observed message revisions").setView(scroll).setPositiveButton("Close",null).show()}
     private fun localModels(){
-        foregroundRefresh=null;groupShell("Offline models","LOCAL TEXT TRANSLATION · NO ACCOUNT REQUIRED");backAction={if(BuildConfig.MOCK_DEMO)demoGroups()else if(token!=null)groups()else login()};val content=list();ui.add(content,ui.action("‹ Back"){backAction?.invoke()});ui.add(content,ui.text("Spanish → English",20f,ui.white,true),8);ui.add(content,ui.text("Google ML Kit • on-device translation • approximately 30 MB per language pack",13f,ui.muted),6)
+        groupShell("Offline models","LOCAL TEXT TRANSLATION · NO ACCOUNT REQUIRED");backAction={groups()};val content=list();ui.add(content,ui.action("‹ Back"){backAction?.invoke()});ui.add(content,ui.text("Spanish → English",20f,ui.white,true),8);ui.add(content,ui.text("Google ML Kit • on-device translation • approximately 30 MB per language pack",13f,ui.muted),6)
         val status=ui.text("Checking downloaded models…",14f,ui.green,true);ui.add(content,status,14);val options=com.google.mlkit.nl.translate.TranslatorOptions.Builder().setSourceLanguage(com.google.mlkit.nl.translate.TranslateLanguage.SPANISH).setTargetLanguage(com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH).build();offlineTranslator?.close();val client=com.google.mlkit.nl.translate.Translation.getClient(options);offlineTranslator=client;val manager=com.google.mlkit.common.model.RemoteModelManager.getInstance();val model=com.google.mlkit.nl.translate.TranslateRemoteModel.Builder(com.google.mlkit.nl.translate.TranslateLanguage.SPANISH).build();val g=generation;var ready=false;var busy=false
         val sample=EditText(this).apply{setText("Hola, mañana abrimos a las ocho.");setTextColor(ui.white);setHintTextColor(ui.muted);setPadding(dp(12),dp(12),dp(12),dp(12));background=ui.round(ui.bubble,14);minLines=2;hint="Enter Spanish text"};val output=ui.text("Translation appears here after model download.",16f,ui.white)
         val translate=ui.action("Translate on device"){if(!ready||busy)return@action;busy=true;val source=sample.text.toString();val start=android.os.SystemClock.elapsedRealtime();status.text="Translating locally…";client.translate(source).addOnSuccessListener(this){result->if(g==generation){output.text=result;status.text="Translated locally in "+(android.os.SystemClock.elapsedRealtime()-start)+" ms";busy=false}}.addOnFailureListener(this){if(g==generation){status.text="Translation failed. Check the model download.";busy=false}}};translate.isEnabled=false;translate.alpha=.5f
@@ -97,7 +87,7 @@ class MainActivity:ComponentActivity() {
             ui.add(content,ui.action("Manage speech model & test audio"){speechModels()},10)
     }
     private fun speechModels(){
-        foregroundRefresh=null;groupShell("Offline speech model","ON-DEVICE · WHISPER BASE");backAction={localModels()};val content=list();val g=generation;var ready=false;var busy=false
+        groupShell("Offline speech model","ON-DEVICE · WHISPER BASE");backAction={localModels()};val content=list();val g=generation;var ready=false;var busy=false
         ui.add(content,ui.action("‹ Back"){localModels()});ui.add(content,ui.text("English and Spanish voice notes",20f,ui.white,true),10);ui.add(content,ui.text("161 MB download. Files are verified against pinned checksums. Voice recordings stay on your phone; processing starts only when requested.",13f,ui.muted),6)
         val status=ui.text("Checking model…",14f,ui.green,true);ui.add(content,status,14);val output=ui.text("Select an audio file to test the local model.",15f);ui.add(content,output,12)
         val actions=mutableListOf<View>();fun update(){for(v in actions){v.isEnabled=ready&&!busy;v.alpha=if(v.isEnabled)1f else .5f}}
@@ -112,92 +102,4 @@ class MainActivity:ComponentActivity() {
         for((id,title) in listOf("mock_es" to "Test Spanish recording","mock_en" to "Test English recording")){val res=resources.getIdentifier(id,"raw",packageName);if(res!=0){val v=ui.action(title){test{resources.openRawResource(res)}};actions.add(v);ui.add(content,v,4)}}
         update();lifecycleScope.launch{try{val available=LocalSpeech.ready(this@MainActivity);if(g==generation)setReady(available)}catch(_:Exception){if(g==generation)status.text="Model check failed"}}
     }
-    private fun signIn(){if(!PrivateApi.googleConfigured()){login("This preview has no private gateway configuration. No conversations are accessible.");return};val g=++generation;screen("Jarvis Translate","Google sign-in");root.addView(label("Verifying account…"));lifecycleScope.launch{try{
-        val c=withContext(Dispatchers.IO){PrivateApi.auth("/api/native/google/challenge",JSONObject().put("app","jarvis-translate").put("device_key",deviceKey))};val nonce=c.getString("nonce")
-        val opt=GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false).setServerClientId(c.getString("server_client_id")).setNonce(nonce).setAutoSelectEnabled(false).build()
-        val credential=CredentialManager.create(this@MainActivity).getCredential(this@MainActivity,GetCredentialRequest.Builder().addCredentialOption(opt).build()).credential
-        require(credential is CustomCredential && credential.type==GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
-        val id=GoogleIdTokenCredential.createFrom(credential.data).idToken
-        val grant=withContext(Dispatchers.IO){PrivateApi.auth("/api/native/google/exchange",JSONObject().put("app","jarvis-translate").put("device_key",deviceKey).put("nonce",nonce).put("id_token",id))}
-        if(g!=generation)return@launch;token=grant.getString("session_token");SessionStore.save(this@MainActivity,token!!);groups()
-    }catch(_:Exception){if(g==generation)login("Sign-in unavailable or account not authorised. Try again.")}}}
-    private fun apiKeyLogin(){
-        if(!PrivateApi.configured()){login("Private API is not configured. No conversations are accessible.");return}
-        val input=EditText(this).apply{hint="Paste scoped app API key";inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO}
-        android.app.AlertDialog.Builder(this).setTitle("API key sign-in").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Verify"){_,_->val candidate=input.text.toString().trim();input.text.clear();if(candidate.isEmpty())return@setPositiveButton;val g=++generation;lifecycleScope.launch{try{val initial=withContext(Dispatchers.IO){PrivateApi.get("/v1/groups",candidate);PrivateApi.get("/v1/updates",candidate)};if(g!=generation)return@launch;SessionStore.save(this@MainActivity,candidate);token=candidate;foregroundRevision=initial.getString("revision");BackgroundUpdates.observe(this@MainActivity,initial,candidate,true);BackgroundUpdates.enable(this@MainActivity);groups()}catch(_:Exception){if(g==generation)login("API key was rejected or the gateway is unavailable.")}}}.show()
-    }
-    private fun groupShell(title:String,subtitle:String){
-        backAction=null;pickedSpeech=null;autoCandidates.clear();localJob?.cancel();offlineTranslator?.close();offlineTranslator=null;stopAudio();generation++;root=ui.col();root.setBackgroundColor(ui.bg);root.fitsSystemWindows=true;setContentView(root)
-        val header=ui.col(16);header.setBackgroundColor(ui.toolbar);header.addView(ui.text(title,26f,ui.white,true));ui.add(header,ui.text(subtitle,12f,ui.green),6);root.addView(header);root.addView(ui.divider())
-    }
-    private fun previewGroups():List<JSONObject>{
-        val a=mutableListOf<JSONObject>()
-        if(!mockHidden())a.add(JSONObject().put("id","mock").put("name","Test group · Barber shop").put("category","barber").put("context","Fictional staff conversation • Spanish + English").put("preview","Voice notes and bilingual messages").put("badge","DEMO").put("is_mock",true).put("briefing",JSONObject().put("title","Owner briefing · fictional example").put("window","Demo").put("summary","Opening time and staff availability are being discussed in this fictional conversation.").put("caveat","Synthetic preview only. Not live group activity.")));return a
-    }
-    private fun mockHidden()=getSharedPreferences("preview_settings",MODE_PRIVATE).getBoolean("mock_hidden",false)
-    private fun groupItem(g:JSONObject,bm:android.graphics.Bitmap?,reload:()->Unit,open:()->Unit):View {
-        val item=ui.col();item.addView(ui.groupRow(g,bm,open));item.addView(ui.groupBriefing(g,open));if(g.optBoolean("is_mock")){item.addView(ui.action("Remove test group","Permanently hide the test group on this device"){android.app.AlertDialog.Builder(this).setTitle("Remove test group?").setMessage("This only hides the synthetic test group in this app. It cannot modify WhatsApp.").setNegativeButton("Cancel",null).setPositiveButton("Remove"){_,_->getSharedPreferences("preview_settings",MODE_PRIVATE).edit().putBoolean("mock_hidden",true).commit();reload()}.show()})};return item
-    }
-    private fun photo(g:JSONObject):android.graphics.Bitmap?=groupPhotos[g.optString("id")]?.takeIf{g.optBoolean("avatar_available")&&groupPhotoVersions[g.optString("id")]==g.optString("avatar_version")}
-    private fun fetchPhoto(group:JSONObject,onReady:(android.graphics.Bitmap)->Unit){
-        if(BuildConfig.MOCK_DEMO||!group.optBoolean("avatar_available"))return;val id=group.optString("id");if(!id.matches(Regex("[A-Za-z0-9_-]{1,128}")))return;val t=token?:return;val g=generation;photo(group)?.let{onReady(it);return};lifecycleScope.launch{try{val bitmap=withContext(Dispatchers.IO){PrivateApi.groupAvatar(id,t)};if(g==generation&&token==t&&bitmap!=null){groupPhotos[id]=bitmap;groupPhotoVersions[id]=group.optString("avatar_version");onReady(bitmap)}}catch(_:Exception){}}
-    }
-    private fun demoGroups(){
-        if(!BuildConfig.MOCK_DEMO)return;groupShell("Jarvis Translate Demo","OFFLINE PREVIEW · NOT AUTHENTICATED")
-        val search=EditText(this).apply{hint="Search groups";setSingleLine(true);textSize=15f;setTextColor(ui.white);setHintTextColor(ui.muted);background=ui.round(ui.bubble,24);setPadding(dp(16),dp(12),dp(16),dp(12))};root.addView(search,LinearLayout.LayoutParams(-1,-2).apply{setMargins(dp(14),dp(12),dp(14),dp(8))});val content=list();val groups=previewGroups()
-        fun draw(query:String){content.removeAllViews();groups.filter{it.optString("name").contains(query,true)||it.optString("context").contains(query,true)}.forEach{g->groupCache[g.getString("id")]=g;content.addView(groupItem(g,photo(g),{demoGroups()}){demoConversation(g)});content.addView(ui.divider())};ui.add(content,ui.text("Preview only • One fictional test conversation. Real groups require a valid API key.",12f,ui.muted),16)}
-        draw("");search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){draw(s.toString())};override fun afterTextChanged(e:android.text.Editable?){}})
-    }
-    private fun chatShell(g:JSONObject,onBack:()->Unit,onRefresh:()->Unit){
-        backAction=onBack;autoCandidates.clear();localJob?.cancel();stopAudio();generation++;root=ui.col();root.setBackgroundColor(ui.bg);root.fitsSystemWindows=true;setContentView(root)
-        val header=ui.row();header.tag="chat_header";header.setBackgroundColor(ui.toolbar);header.setPadding(dp(3),dp(8),dp(4),dp(8));header.addView(ui.action("‹","Back to groups",onBack));header.addView(ui.avatar(g.optString("name"),g.optString("category"),42,photo(g)));if(!BuildConfig.MOCK_DEMO&&photo(g)==null)fetchPhoto(g){bm->header.removeViewAt(1);header.addView(ui.avatar(g.optString("name"),g.optString("category"),42,bm),1)};val info=ui.col();info.addView(ui.text(g.optString("name"),16f,ui.white,true).apply{maxLines=2});ui.add(info,ui.text(g.optString("description").ifBlank{g.optString("context","No group description")},12f,ui.muted).apply{maxLines=2;ellipsize=android.text.TextUtils.TruncateAt.END},4);header.addView(info,LinearLayout.LayoutParams(0,-2,1f).apply{marginStart=dp(10)});header.addView(ui.action("↻","Refresh conversation",onRefresh));root.addView(header);root.addView(ui.divider())
-        info.setOnClickListener{android.app.AlertDialog.Builder(this).setTitle(g.optString("name")).setMessage("WhatsApp description: "+g.optString("description").ifBlank{"Not provided"}+"\n\nBusiness context: "+g.optString("context","Not specified")).setPositiveButton("Close",null).show()}
-    }
-    private fun footer(){val t=ui.text("🔒   Read-only conversation",12f,ui.muted).apply{gravity=android.view.Gravity.CENTER;setPadding(dp(10),dp(12),dp(10),dp(12));setBackgroundColor(ui.toolbar)};root.addView(t)}
-    private fun demoConversation(g:JSONObject){
-        if(!BuildConfig.MOCK_DEMO)return;chatShell(g,{demoGroups()},{demoConversation(g)});val mock=g.optString("id")=="mock";val brief=if(mock)JSONObject().put("window","Demo · Today").put("summary","Staff are confirming tomorrow’s opening time and availability. Daniel and Alex intend to be there in the morning.").put("topics","Opening hours · Staff coverage").put("timeline","Tomorrow 08:00 — planned opening; remaining shift coverage not confirmed.").put("caveat","Fictional example. Not generated from real WhatsApp messages.") else JSONObject().put("window","No activity").put("summary","No staff messages or voice notes in this preview.").put("caveat","Live gateway not connected. No conclusions can be drawn about staff activity.");ui.briefing(root,brief);val content=list();if(!mock){ui.add(content,ui.text("No messages yet",16f,ui.muted).apply{gravity=android.view.Gravity.CENTER},28);footer();return}
-        fun item(sender:String,time:String,kind:String,lang:String,original:String,english:String,audio:String="")=JSONObject().put("sender",sender).put("timestamp",time).put("timestamp_ms",java.time.LocalDateTime.of(java.time.LocalDate.of(2026,12,5),java.time.LocalTime.parse(time)).atZone(MessageTimes.ECUADOR).toInstant().toEpochMilli()).put("kind",kind).put("language",lang).put("original",original).put("english",english).put("status","ready").put("audio_id",audio)
-        ui.add(content,ui.text("TODAY · SYNTHETIC EXAMPLE",11f,ui.muted,true).apply{gravity=android.view.Gravity.CENTER},3,12)
-        message(content,item("Lucía (mock)","09:40","text","es","Buenos días, ¿quién trabaja mañana?","Good morning, who is working tomorrow?"));message(content,item("Daniel (mock)","09:41","text","en","I will be there in the morning.","I will be there in the morning."));message(content,item("María (mock)","09:43","audio","es","Hola, buenos días. Mañana abrimos a las ocho.","Hello, good morning. Tomorrow we open at eight.","mock_es"));message(content,item("Lucía (mock)","09:45","text","es","¡Qué puntual eres! 😂","You’re very punctual! 😂").put("context_notes",org.json.JSONArray().put(JSONObject().put("kind","inferred_tone").put("label","Possibly teasing or sarcastic").put("explanation","The exclamation and laughing emoji could signal playful criticism; the preceding context is insufficient to be sure."))));message(content,item("Alex (mock)","09:46","audio","en","Thank you. I will see everyone tomorrow morning.","Thank you. I will see everyone tomorrow morning.","mock_en"));ui.add(content,ui.text("Reference transcripts, not live model output.",11f,ui.muted),4);footer()
-    }
-    private fun list():LinearLayout{val s=ScrollView(this);val c=ui.col(12);s.addView(c);root.addView(s,LinearLayout.LayoutParams(-1,0,1f));return c}
-    private fun load(path:String,done:(JSONObject)->Unit){val t=token?:return login();val g=++generation;lifecycleScope.launch{try{val j=withContext(Dispatchers.IO){PrivateApi.get(path,t)};if(g==generation&&token==t)done(j)}catch(_:PrivateApi.Denied){if(g==generation){signOut();login("Access expired or denied.")}}catch(_:Exception){if(g==generation)root.addView(label("Connection unavailable. Tap Refresh to retry.",13f))}}}
-    private fun signOut(){generation++;token=null;localJob?.cancel();autoCandidates.clear();fallbackPolicy.clear();localResults.clear();groupCache.clear();groupPhotos.clear();groupPhotoVersions.clear();SessionStore.clear(this);BackgroundUpdates.disable(this);getSharedPreferences("updates",MODE_PRIVATE).edit().clear().apply();login()}
-    private fun groups(){
-        groupShell("Jarvis Translate","READ-ONLY · ORIGINAL + ENGLISH");foregroundRefresh={groups()};val controls=ui.row();controls.addView(ui.action("Refresh"){groups()});controls.addView(ui.action("Settings"){settingsDialog()});controls.addView(ui.action("Models"){localModels()});controls.addView(ui.action("Sign out"){signOut()});root.addView(controls);val content=list();content.addView(ui.text("Validating scoped access…"));load("/v1/groups"){j->content.removeAllViews();val a=j.getJSONArray("groups");groupCache.clear();val currentIds=(0 until a.length()).map{a.getJSONObject(it).getString("id")}.toSet();groupPhotos.keys.retainAll(currentIds);groupPhotoVersions.keys.retainAll(currentIds);if(a.length()==0)content.addView(ui.text("No authorised groups."));for(o in GroupSelector.ordered(a)){val id=o.getString("id");if(o.optBoolean("is_mock")&&mockHidden())continue;groupCache[id]=o;val slot=ui.col();slot.addView(groupItem(o,photo(o),{groups()}){conversation(id,o.getString("name"))});content.addView(slot);if(photo(o)==null)fetchPhoto(o){bm->slot.removeAllViews();slot.addView(groupItem(o,bm,{groups()}){conversation(id,o.getString("name"))})};content.addView(ui.divider())}}
-    }
-    private fun settingsDialog(){val prefs=getPreferences(MODE_PRIVATE);val choices=arrayOf("Background notifications","Block screenshots","Automatic local backup");val selected=booleanArrayOf(prefs.getBoolean("notifications",false),prefs.getBoolean("protect_screenshots",false),prefs.getBoolean("automatic_local_backup",true));android.app.AlertDialog.Builder(this).setTitle("Settings").setMultiChoiceItems(choices,selected){_,i,on->selected[i]=on}.setPositiveButton("Save"){_,_->prefs.edit().putBoolean("notifications",selected[0]).putBoolean("protect_screenshots",selected[1]).putBoolean("automatic_local_backup",selected[2]).apply();if(selected[1])window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);if(selected[0]){if(Build.VERSION.SDK_INT>=33)requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS),10);BackgroundUpdates.enable(this);BackgroundUpdates.syncNow(this)}else BackgroundUpdates.disable(this)}.setNegativeButton("Cancel",null).show()}
-    private fun conversation(id:String,name:String,before:String?=null){if(!id.matches(Regex("[A-Za-z0-9_-]{1,128}")))return;val group=groupCache[id]?:JSONObject().put("id",id).put("name",name);chatShell(group,{groups()},{conversation(id,name)});foregroundRefresh=if(before==null){{conversation(id,name)}}else null;val content=list();content.addView(ui.text("Loading messages…"));val q=if(before==null)"" else "?before="+java.net.URLEncoder.encode(before,"UTF-8");load("/v1/groups/$id/messages$q"){j->if(photo(group)==null)fetchPhoto(group){bm->val h=root.findViewWithTag<LinearLayout>("chat_header");if(h!=null){h.removeViewAt(1);h.addView(ui.avatar(name,group.optString("category"),42,bm),1)}};content.removeAllViews();val b=ui.briefing(root,j.optJSONObject("briefing"));root.removeView(b);root.addView(b,2);val a=j.getJSONArray("messages");if(a.length()==0)content.addView(ui.text("No messages received yet."));for(i in 0 until a.length())message(content,a.getJSONObject(i),before==null);val next=j.optString("next_before","");if(next.isNotBlank()&&next!="null")content.addView(ui.action("Older messages"){conversation(id,name,next)})};footer()}
-    private fun message(parent:LinearLayout,o:JSONObject,allowAuto:Boolean=false){
-        val slot=ui.col();parent.addView(slot);val version=o.optString("content_version");val id=o.optString("id");val cacheKey=if(id.isNotBlank()&&version.isNotBlank())"$id:$version" else null
-        if(allowAuto&&cacheKey!=null)fallbackPolicy.observe(cacheKey,o.optString("status"),android.os.SystemClock.elapsedRealtime())
-        fun render(){
-            slot.removeAllViews();val pending=o.optString("status") in listOf("translation_pending","transcription_pending","processing_failed");val cached=if(pending&&cacheKey!=null)localResults[cacheKey]else null
-            if(!pending&&cacheKey!=null)localResults.remove(cacheKey)
-            val shown=if(cached!=null)JSONObject(o.toString()).put("original",cached.original).put("english",cached.english).put("language",cached.language).put("status",if(cached.english.isBlank())"local_transcript_only" else "ready").put("context_notes",org.json.JSONArray())else o
-            ui.message(slot,shown){play(it)}
-            if(cached!=null){ui.add(slot,ui.text("On-device result · "+cached.elapsed+" ms · not uploaded",11f,ui.green),0,8);return}
-            if(!BuildConfig.MOCK_DEMO&&pending&&cacheKey!=null&&token!=null&&(o.optString("kind")=="text"||o.optString("audio_id").isNotBlank())){
-                val detail=ui.text("",12f,ui.muted)
-                fun startLocal(automatic:Boolean):Boolean{
-                    val t=token?:return false;val g=generation;if(localJob?.isActive==true||!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){return false}
-                    if(SessionStore.get(this@MainActivity)!=t)return false
-                    if(!PowerPolicy.allowInference(DevicePower.state(this@MainActivity))){detail.text="Local processing paused to protect battery or temperature";return false}
-                    if(automatic)fallbackPolicy.attempted(cacheKey)
-                    detail.text=if(automatic)"Automatic on-device backup…" else "Processing on device…";localJob=lifecycleScope.launch{var file:java.io.File?=null;val started=android.os.SystemClock.elapsedRealtime();try{
-                        val result=if(o.optString("kind")=="audio"){
-                            check(LocalSpeech.ready(this@MainActivity)){"Download the speech model in Models first"}
-                            val f=withContext(Dispatchers.IO){PrivateApi.audio(this@MainActivity,o.getString("audio_id"),t).also{file=it}};val r=LocalSpeech.transcribe(this@MainActivity,f,o.optString("language").takeIf{it in listOf("en","es")}.orEmpty());LocalResult(r.original,r.english,r.language,android.os.SystemClock.elapsedRealtime()-started)
-                        }else{val original=o.optString("original");val r=withContext(Dispatchers.IO){LocalText.translate(original,o.optString("language"))};LocalResult(original,r.english,r.language,android.os.SystemClock.elapsedRealtime()-started)}
-                        if(g==generation&&token==t&&SessionStore.get(this@MainActivity)==t&&lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)){localResults[cacheKey]=result;render()}
-                    }catch(_:PrivateApi.Denied){if(token==t)signOut()}catch(e:kotlinx.coroutines.CancellationException){if(g==generation)detail.text="Local processing cancelled";throw e}catch(e:Exception){if(g==generation)detail.text=e.message?.take(160)?:"Local processing unavailable"}catch(_:LinkageError){if(g==generation)detail.text="Native speech runtime unavailable"}finally{file?.delete()}}
-                    return true
-                }
-                val b=ui.action(if(o.optString("kind")=="audio")"Transcribe on this phone" else "Translate on this phone"){startLocal(false)};ui.add(slot,b);ui.add(slot,detail,0,10)
-                if(allowAuto)autoCandidates.add{fallbackPolicy.eligible(cacheKey,o.optString("status"),o.optString("kind"),android.os.SystemClock.elapsedRealtime())&&startLocal(true)}
-            }
-        };render()
-    }
-    private fun stopAudio(){player?.release();player=null;audioFile?.delete();audioFile=null}
-    private fun play(id:String){if(BuildConfig.MOCK_DEMO){if(id !in listOf("mock_es","mock_en"))return;stopAudio();val res=resources.getIdentifier(id,"raw",packageName);if(res==0){Toast.makeText(this,"Fixture audio unavailable",Toast.LENGTH_SHORT).show();return};player=MediaPlayer.create(this,res)?.apply{setOnCompletionListener{stopAudio()};start()};return};val t=token?:return;val g=generation;stopAudio();lifecycleScope.launch{try{val f=withContext(Dispatchers.IO){PrivateApi.audio(this@MainActivity,id,t)};if(g!=generation||token!=t||!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){f.delete();return@launch};stopAudio();audioFile=f;player=MediaPlayer().apply{setDataSource(f.absolutePath);setOnPreparedListener{it.start()};setOnCompletionListener{stopAudio()};setOnErrorListener{_,_,_->stopAudio();true};prepareAsync()}}catch(_:Exception){Toast.makeText(this@MainActivity,"Audio unavailable",Toast.LENGTH_SHORT).show()}}}
 }

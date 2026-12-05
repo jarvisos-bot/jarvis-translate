@@ -13,7 +13,7 @@ import java.util.TimeZone
 internal object MessageUiAcceptance {
     fun run(test:Instrumentation,report:JSONObject){
         val c=test.targetContext
-        check(c.packageName.endsWith(".acceptance") && !PrivateApi.configured())
+        check(c.packageName.endsWith(".acceptance") && BuildConfig.ACCEPTANCE_TEST)
         val a=test.startActivitySync(Intent(c,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         var failure:Throwable?=null
         try{
