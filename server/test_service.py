@@ -39,6 +39,18 @@ class ServiceTest(unittest.TestCase):
     def test_expired_and_disabled_keys(self):
         for name,expiry,enabled in [('expired',time.time()-1,True),('disabled',time.time()+60,False),('valid',time.time()+60,True)]:
             p,g,db=self.source(name,expiry=expiry,enabled=enabled);expected=name=='valid';self.assertEqual(bool(p.scope('Bearer '+self.key)),expected);self.assertEqual(bool(p.active_groups()),expected)
+    def test_non_expiring_key_still_revocable_and_scoped(self):
+        p,g,db=self.source('non-expiring')
+        self.assertNotIn('expires_at',p.keys[0])
+        from unittest.mock import patch
+        with patch('gateway.time.time',return_value=4102444800):
+            self.assertEqual(p.scope('Bearer '+self.key),{g})
+            self.assertEqual(p.active_groups(),{g})
+            self.assertIsNone(p.scope('Bearer '+'x'*43))
+            self.assertIsNone(p.messages({g},p.opaque_id('group','outside@g.us')))
+            p.keys[0]['enabled']=False
+            self.assertIsNone(p.scope('Bearer '+self.key))
+            self.assertEqual(p.active_groups(),set())
     @unittest.skipUnless(os.name=="posix" and hasattr(os,"O_NOFOLLOW"),"POSIX private-config permission and symlink semantics")
     def test_reject_insecure_config(self):
         p=self.p/'config.json';p.write_text('{}');p.chmod(0o644)

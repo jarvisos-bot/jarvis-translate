@@ -1,6 +1,8 @@
 # Jarvis Translate changelog
 
 ## Unreleased
+- Initial automatic foreground local fallback for delayed or failed server inference, with opt-out and existing safety limits; five new policy tests, 23 Android unit tests total. Connected fallback and recovery are not accepted yet.
+- Documented owner-required non-expiring, explicitly revocable credentials and device approval enrolment. Synthetic non-expiring key regression passed; no live credential issued.
 - Installed a project-scoped Herdr control panel in Claw Android QA, with outstanding work, recommendation decisions, README, changelog and deterministic QA.
 - Fixed Windows SQLite test-fixture connection cleanup; 17 tests discovered, one platform-specific skip per OS, remaining tests passed. POSIX private configuration continues to fail closed on unsupported platforms.
 - Added conditional phone-local and mainland Ecuador timestamps for text and voice messages, preserving the UTC source instant.

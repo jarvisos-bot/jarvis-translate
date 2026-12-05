@@ -1,6 +1,6 @@
 {
   "project": "Jarvis Translate",
-  "goal": "Install the usable signed app on the Fold5 with a genuine approved read-only key for exactly three live staff groups and one isolated mock group. Verify automatic arrival, translation, display and notifications using newly injected messages exclusively in the mock group. Live WhatsApp groups must never receive writes, test messages, reactions or read receipts. Claw QA first. Verify server-primary processing, automatic on-device fallback on processing failure or excessive delay, and recovery without duplicate translations or notifications.",
+  "goal": "Install the usable signed app on the Fold5 with a genuine approved read-only key for exactly three live staff groups and one isolated mock group. Verify automatic arrival, translation, display and notifications using newly injected messages exclusively in the mock group. Live WhatsApp groups must never receive writes, test messages, reactions or read receipts. Claw QA first. Verify server-primary processing, automatic on-device fallback on processing failure or excessive delay, and recovery without duplicate translations or notifications. QA and production application keys have no automatic expiry; access must remain explicitly revocable and replaceable. Prefer server-approved device enrolment on first launch, with manual server-issued key as an alternative.",
   "baseline": "v0.7.1-development / Claw and Fold5 isolated acceptance passed",
   "verified": [
     "Claw Herdr space, direct SSH and emulator boot verified",
@@ -10,7 +10,8 @@
     "Herdr project panel installed, native check passed, pane focused and visually checked; cross-platform audit passed with 17 discovered backend tests, one platform-inapplicable skip on each OS",
     "v0.7.1 dual-ABI acceptance build: 18 Android unit tests passed (six timestamp, five foreground-refresh, seven arrival-policy tests).",
     "Claw v0.7.1 installed; native message timestamp rendering passed in Ecuador, UK summer date rollover and equivalent-offset legacy UTC cases; actual text 585 ms, Spanish voice 2383 ms, English voice 1213 ms. Instrumentation status PASS.",
-    "Fold5 v0.7.1: both signed acceptance APKs installed, native message timestamp tests passed, actual Spanish text 287 ms, Spanish voice 1635 ms, English voice 1282 ms; instrumentation PASS. No live key or live data used."
+    "Fold5 v0.7.1: both signed acceptance APKs installed, native message timestamp tests passed, actual Spanish text 287 ms, Spanish voice 1635 ms, English voice 1282 ms; instrumentation PASS. No live key or live data used.",
+    "Non-expiring synthetic credential regression passed at simulated year 2100, including scope and explicit disable. 23 Android unit tests passed, including five new automatic fallback policy cases; signed development build passed. Connected fallback not yet verified."
   ],
   "outstanding": [
     {
@@ -18,7 +19,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Provision approved private gateway and scoped application identity",
-      "next": "Approved administrator must provision real read-only application identity and private TLS endpoint, exactly three approved live staff groups plus isolated mock group. Prior remote access provisioning was blocked; no usable key is available. Never use a synthetic identity for live access."
+      "next": "Authorised administrator must provision the private TLS gateway and its genuine scoped credential issuance. Prefer device enrolment and explicit admin approval; retain manual key option. Non-expiring keys, explicit revocation. See docs/device-enrolment.md. Live provisioning remains blocked."
     },
     {
       "id": "JT-002",
@@ -100,9 +101,16 @@
     {
       "id": "JT-013",
       "priority": "P0",
-      "state": "To do",
+      "state": "Testing",
       "title": "Automatic server-to-device fallback and recovery acceptance",
-      "next": "Existing server and Fold5 actual model tests passed independently. Phone fallback is manual and route ranking is not wired into the app. Implement and verify bounded automatic local fallback for already authorised content while foreground, with installed models, battery/thermal limits, no duplicate work or notifications, and server result precedence on recovery. If gateway access is denied or unavailable and audio was not already retrieved, fail safely; do not bypass the gateway. Mock-group injections only."
+      "next": "Implemented foreground automatic local fallback for observed pending text (5 s) and audio (10 s), or processing_failed immediately, on unchanged successful scoped updates. One job per observed content version, bounded memory, existing model/battery/thermal safeguards and opt-out. Five new policy unit tests passed; connected mock failure/recovery and device acceptance pending. No fallback on denied access or failed gateway fetch."
+    },
+    {
+      "id": "JT-014",
+      "priority": "P0",
+      "state": "To do",
+      "title": "Approved device enrolment and administrator device list",
+      "next": "Implement the authorised server/administrator-phone approval workflow in docs/device-enrolment.md, preserve manual key entry, verify pending and denial states, device possession and replay protections, non-expiring credential issuance, scope and explicit revocation. No live access-control change until approved provisioning path available."
     }
   ],
   "recommendations": [

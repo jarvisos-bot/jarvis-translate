@@ -25,3 +25,5 @@ For a separate synthetic preview build, see [demo documentation](docs/demo.md). 
 - [Project panel](tools/herdr-project-panel/README.md): project-scoped Herdr mod, saved recommendation decisions and deterministic audit.
 
 The normal development policy is to discover concrete breakfixes, fix eligible defects, run regression tests and record evidence. Proposed changes needing an owner decision are kept separate from defects. A recommendation approval is not a credential grant, ACL modification, device pairing or production release approval. Do not bypass authentication or other controls. Routine QA should use deterministic checks rather than paid AI tokens.
+
+- [Device enrolment design](docs/device-enrolment.md): server-issued non-expiring keys, preferred first-launch administrator approval, individual revocation and explicit read-only scopes. This is a required design, not a deployed login endpoint.
