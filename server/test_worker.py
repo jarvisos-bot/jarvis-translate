@@ -70,6 +70,23 @@ class WorkerTest(unittest.TestCase):
         self.assertEqual([r['status'] for r in worker.once(self.scope)],['ready','ready'])
         self.assertEqual(speech_calls,[False]);self.assertEqual(calls,[None,'es']);self.assertIsNone(worker.ai_token)
         self.assertEqual([m['english'] for m in self.messages()],['Tomorrow we open at eight.']*2)
+    def test_text_priority_and_bounded_audio_fairness(self):
+        self.insert('voice-old',ts=10);self.insert('voice-next',ts=11)
+        for i in range(5):self.insert('text-'+str(i),'text',ts=20+i)
+        order=[]
+        for _ in range(7):order.extend(r['kind'] for r in self.w.once(self.scope,limit=1))
+        self.assertEqual(order,['text','text','text','audio','text','text','audio'])
+        self.assertTrue(all(m['status']=='ready' for m in self.messages()))
+        self.assertEqual(self.w.once(self.scope),[])
+    def test_priority_is_fair_within_one_batch(self):
+        self.insert('voice',ts=10)
+        for i in range(4):self.insert('text-'+str(i),'text',ts=20+i)
+        self.assertEqual([r['kind'] for r in self.w.once(self.scope)],['text','text','text','audio','text'])
+    def test_missing_audio_does_not_block_text(self):
+        self.insert('voice');self.insert('text','text',ts=101)
+        with closing(sqlite3.connect(self.db)) as c,c:c.execute("UPDATE attachments SET media_status='pending'")
+        self.assertEqual([r['kind'] for r in self.w.once(self.scope,kind='audio')],[])
+        self.assertEqual([r['kind'] for r in self.w.once(self.scope)],['text'])
     def test_late_audio(self):
         self.insert('voice')
         with closing(sqlite3.connect(self.db)) as c, c:c.execute("UPDATE attachments SET media_status='pending'")

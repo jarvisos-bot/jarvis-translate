@@ -36,6 +36,25 @@ class ServiceTest(unittest.TestCase):
             if a and b and a[0]['status']==b[0]['status']=='ready':break
             time.sleep(.05)
         self.assertEqual(a[0]['status'],'ready');self.assertEqual(b[0]['status'],'ready');self.assertNotEqual(a[0]['id'],b[0]['id']);self.assertTrue(r.close());self.assertFalse(r.failed.is_set())
+    def test_mock_queue_prioritises_text_without_starving_voice(self):
+        primary,pg,pdb=self.source('primary');mock,mg,mdb=self.source('mock','mock')
+        provider=FakeTranslation();reports=[]
+        class SpeechFixture:
+            def speech(self,path,translate=False):return {'text':'Mañana abrimos a las ocho.','language':'es'}
+        (mock.media_root/'fixture.wav').write_bytes(b'synthetic audio fixture')
+        # Inject into the separate mock database only; primary stays empty.
+        with closing(sqlite3.connect(mdb)) as c,c:
+            c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('voice',mg,1,'audio','',0,0,1))
+            c.execute('INSERT INTO attachments VALUES(?,?,?,?,?,?)',(1,'voice','audio','saved','/data/media/fixture.wav','synthetic'))
+            for i in range(4):c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('text-'+str(i),mg,10+i,'text','Mañana abrimos a las ocho.',0,0,1))
+        r=ManagedRuntime(CompositeProjection(primary,mock),[(Processor(primary,text_provider=provider),{pg}),(Processor(mock,text_provider=provider,speech_provider=SpeechFixture()),{mg})],interval=.1,report=reports.append)
+        r.start();self.addCleanup(r.close)
+        deadline=time.monotonic()+4
+        while len(reports)<5 and time.monotonic()<deadline:time.sleep(.05)
+        self.assertEqual([x['kind'] for x in reports if x.get('ready')],['text','text','text','audio','text'])
+        self.assertEqual(primary.rows({pg}),[])
+        self.assertTrue(all(m['status']=='ready' for m in mock.messages({mg},mock.opaque_id('group',mg))['messages']))
+        self.assertTrue(r.close());self.assertFalse(r.failed.is_set())
     def test_expired_and_disabled_keys(self):
         for name,expiry,enabled in [('expired',time.time()-1,True),('disabled',time.time()+60,False),('valid',time.time()+60,True)]:
             p,g,db=self.source(name,expiry=expiry,enabled=enabled);expected=name=='valid';self.assertEqual(bool(p.scope('Bearer '+self.key)),expected);self.assertEqual(bool(p.active_groups()),expected)

@@ -13,7 +13,8 @@
     "Fold5 v0.7.1: both signed acceptance APKs installed, native message timestamp tests passed, actual Spanish text 287 ms, Spanish voice 1635 ms, English voice 1282 ms; instrumentation PASS. No live key or live data used.",
     "Non-expiring synthetic credential regression passed at simulated year 2100, including scope and explicit disable. 23 Android unit tests passed, including five new automatic fallback policy cases; signed development build passed. Connected fallback not yet verified.",
     "v0.7.2 signed build passed 27 Android unit tests, including four adaptive polling and battery/thermal policy tests. Backend audit 20 tests discovered, one platform-inapplicable skip.",
-    "v0.7.2 signed APK and test APK installed on Claw emulator and Fold5. Both native NotificationManager mock delivery checks passed, including generic private content, baseline/hidden/opt-out suppression, deduplication, Android permission, network and battery-not-low constraints, and no battery exemption. Fold5 battery 21% at completion. No live key or message access tested."
+    "v0.7.2 signed APK and test APK installed on Claw emulator and Fold5. Both native NotificationManager mock delivery checks passed, including generic private content, baseline/hidden/opt-out suppression, deduplication, Android permission, network and battery-not-low constraints, and no battery exemption. Fold5 battery 21% at completion. No live key or message access tested.",
+    "Backend scheduler regression: 24 tests discovered, 23 passed and one platform-specific skip; mock-only queue priority, bounded audio fairness and missing-media handling verified."
   ],
   "outstanding": [
     {
@@ -54,9 +55,9 @@
     {
       "id": "JT-006",
       "priority": "P1",
-      "state": "To do",
+      "state": "Testing",
       "title": "Bound processing latency and prioritise text fairly",
-      "next": "Avoid long audio delaying later text indefinitely; verify starvation protection and retry behaviour."
+      "next": "Single-lane scheduler now prioritises queued text, gives eligible audio a turn after at most three attempted texts, rotates sources, and drains backlog with bounded 200 ms spacing. Four new regression tests passed; isolated mock-only actual-model benchmark updated but rerun blocked by container access. In-flight audio is non-preemptible; production latency not verified."
     },
     {
       "id": "JT-007",

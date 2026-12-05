@@ -65,12 +65,15 @@ class Projection:
         return p
     def listing(self,scope):
         return {'groups':[{'id':self.opaque_id('group',r['jid']),'name':r['subject'] or 'Unnamed group','description':r['description'] or '', 'context':self.cfg.get('context',{}).get(r['jid'],''),'avatar_available':bool(self.safe_media(r['avatar_path'])),'is_mock':r['jid'] in self.cfg.get('mock_groups',[])} for r in self.groups(scope)]}
-    def rows(self,scope,group=None):
+    def rows(self,scope,group=None,kind=None):
+        if kind not in (None,'text','audio'):raise ValueError('Invalid message kind')
         if not scope:return []
         if group is not None and group not in scope:return []
         with closing(self.db()) as c:
             ids=[group] if group else sorted(scope)
-            return c.execute('''SELECT m.id,m.chat_jid,m.ts,m.kind,m.body,m.edit_count,c.push_name,c.jid AS sender_jid,a.id AS aid,a.disk_path,a.sha256 FROM messages m LEFT JOIN contacts c ON m.sender_id=c.id LEFT JOIN attachments a ON a.message_id=m.id AND a.kind='audio' AND a.media_status='saved' WHERE m.is_deleted=0 AND m.kind IN ('text','audio') AND m.chat_jid IN ('''+','.join('?' for _ in ids)+') ORDER BY m.ts,m.id',ids).fetchall()
+            kind_clause=' AND m.kind=?' if kind else ''
+            args=ids+([kind] if kind else [])
+            return c.execute('''SELECT m.id,m.chat_jid,m.ts,m.kind,m.body,m.edit_count,c.push_name,c.jid AS sender_jid,a.id AS aid,a.disk_path,a.sha256 FROM messages m LEFT JOIN contacts c ON m.sender_id=c.id LEFT JOIN attachments a ON a.message_id=m.id AND a.kind='audio' AND a.media_status='saved' WHERE m.is_deleted=0 AND m.kind IN ('text','audio') AND m.chat_jid IN ('''+','.join('?' for _ in ids)+')'+kind_clause+' ORDER BY m.ts,m.id',args).fetchall()
     def fingerprint(self,r):
         return digest(json.dumps([r['body'],r['edit_count'],r['sha256'],r['disk_path']],ensure_ascii=False))
     def processed(self,r):

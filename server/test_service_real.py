@@ -34,10 +34,11 @@ def main(speech_model,text_model,fixtures):
             assert request('/v1/groups','invalid')[0]==401;assert request('/api/send',method='POST')[0]==405;assert request('/v1/groups/'+opaque('group','excluded@g.us')+'/messages')[0]==404
             groups=request('/v1/groups')[1]['groups'];assert len(groups)==2 and sum(g['is_mock'] for g in groups)==1;emit({'stage':'scope_and_write_protection','status':'PASS'})
             baseline=request('/v1/updates')[1];started=time.monotonic();file=mm/'voice.wav';shutil.copyfile(Path(fixtures)/'mock_es.wav',file)
-            with closing(sqlite3.connect(pdb)) as c, c:
-                c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('text-es',pg,100,'text','Mañana abrimos a las ocho.',0,0,1));c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('text-en',pg,101,'text','Thank you, I will see everyone tomorrow morning.',0,0,1))
+            # All new synthetic arrivals go into the isolated mock source.
+            # Deliberately make the voice note older than both text messages.
             with closing(sqlite3.connect(mdb)) as c, c:
-                c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('voice-es',mg,102,'audio','',0,0,1));c.execute('INSERT INTO attachments VALUES(?,?,?,?,?,?)',(1,'voice-es','audio','saved','/data/media/voice.wav','synthetic'))
+                c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('voice-es',mg,100,'audio','',0,0,1));c.execute('INSERT INTO attachments VALUES(?,?,?,?,?,?)',(1,'voice-es','audio','saved','/data/media/voice.wav','synthetic'))
+                c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('text-es',mg,101,'text','Mañana abrimos a las ocho.',0,0,1));c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('text-en',mg,102,'text','Thank you, I will see everyone tomorrow morning.',0,0,1))
             incoming=request('/v1/updates')[1];assert incoming['arrivals']!=baseline['arrivals'];ready={};end=started+45
             while time.monotonic()<end:
                 assert proc.poll() is None,'Service exited unexpectedly'
@@ -49,9 +50,11 @@ def main(speech_model,text_model,fixtures):
                 if len(ready)==3:break
                 time.sleep(.15)
             assert len(ready)==3
+            assert [item['kind'] for item in ready.values()]==['text','text','audio'],'Text priority was not observed'
+            assert not request('/v1/groups/'+opaque('group',pg)+'/messages')[1]['messages']
             voice=next(r for r in ready.values() if r['kind']=='audio');validate(voice,'es');texts=[r for r in ready.values() if r['kind']=='text'];assert any(r['language']=='es' and 'tomorrow' in r['english'].lower() and 'eight' in r['english'].lower() for r in texts);assert any(r['language']=='en' and r['english']==r['original'] for r in texts)
             assert request('/v1/updates')[1]['arrivals']==incoming['arrivals'];emit({'stage':'actual_inference_and_arrival_dedup','status':'PASS','messages':3})
-            proc.terminate();out,_=proc.communicate(timeout=20);assert proc.returncode==0;assert any(json.loads(l).get('status')=='stopped' and json.loads(l).get('clean') for l in out.splitlines() if l.startswith('{'));emit({'stage':'shutdown','status':'PASS'});emit({'status':'PASS','actual_model_messages':3,'sources':2})
+            proc.terminate();out,_=proc.communicate(timeout=20);assert proc.returncode==0;assert any(json.loads(l).get('status')=='stopped' and json.loads(l).get('clean') for l in out.splitlines() if l.startswith('{'));emit({'stage':'shutdown','status':'PASS'});emit({'status':'PASS','actual_model_messages':3,'sources':2,'injected_source':'mock','text_priority':True})
         finally:
             if proc.poll() is None:
                 proc.terminate()

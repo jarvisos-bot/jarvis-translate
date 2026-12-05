@@ -5,6 +5,8 @@ Speech uses the existing private local ASR service. No automatic cloud fallback.
 import json,os,sqlite3,time,uuid,urllib.request
 from pathlib import Path
 
+TEXT_BURST_LIMIT=3
+
 class Processor:
     def __init__(self, projection, speech_url='http://127.0.0.1:8972', ai_url=None, ai_token=None, model=None, speech_model='Systran/faster-whisper-small', clock=time.time, text_provider=None, speech_provider=None):
         self.projection=projection
@@ -16,6 +18,7 @@ class Processor:
         self.clock=clock
         self.text_provider=text_provider
         self.speech_provider=speech_provider
+        self.text_streak=0
     def request(self,url,body,headers,timeout=120):
         request=urllib.request.Request(url,data=body,headers=headers,method='POST')
         with urllib.request.urlopen(request,timeout=timeout) as response:
@@ -35,20 +38,35 @@ class Processor:
         response=self.request(self.ai_url+'/v1/chat',json.dumps(body).encode(),{'Content-Type':'application/json','Authorization':'Bearer '+self.ai_token},timeout=45)
         output=''.join(x.get('text','') for x in response['message']['content'] if x.get('type')=='text');parsed=json.loads(output)
         lang=parsed['language'];english=parsed['english'];assert isinstance(lang,str) and isinstance(english,str) and english.strip();return lang,english
-    def once(self,scope,limit=8):
+    def once(self,scope,limit=8,kind=None):
         if not isinstance(limit,int) or not 1<=limit<=100:raise ValueError('Invalid batch limit')
+        if kind not in (None,'text','audio'):raise ValueError('Invalid requested kind')
         allowed={g for key in self.projection.keys for g in key['groups']}
         if not scope or not set(scope)<=allowed:raise ValueError('Worker scope not approved')
-        results=[];attempted=set()
-        for row in self.projection.rows(scope):
-            if len(results)>=limit:break
-            identity=(row['id'],self.projection.fingerprint(row))
-            if identity in attempted:continue
-            attempted.add(identity)
-            previous=self.projection.processed(row)
-            if previous and previous[3]=='ready':continue
-            retry=self.projection.retry(row)
-            if retry and retry[1]>self.clock():continue
+        results=[];attempted=set();rows=self.projection.rows(scope,kind=kind)
+        # Keep oldest first within each kind. Inspect candidates lazily: do not
+        # scan every processed cache entry simply to choose the next job.
+        def eligible(wanted):
+            for row in rows:
+                if row['kind']!=wanted:continue
+                identity=(row['id'],self.projection.fingerprint(row))
+                if identity in attempted:continue
+                attempted.add(identity)
+                previous=self.projection.processed(row)
+                if previous and previous[3]=='ready':continue
+                retry=self.projection.retry(row)
+                if retry and retry[1]>self.clock():continue
+                if wanted=='audio' and self.projection.safe_media(row['disk_path']) is None:continue
+                yield row,previous
+        queues={k:eligible(k) for k in ('text','audio')}
+        while len(results)<limit:
+            order=(kind,) if kind else (('audio','text') if self.text_streak>=TEXT_BURST_LIMIT else ('text','audio'))
+            job=None
+            for wanted in order:
+                job=next(queues[wanted],None)
+                if job is not None:break
+            if job is None:break
+            row,previous=job
             started=time.monotonic()
             try:
                 if row['kind']=='audio':
@@ -71,6 +89,7 @@ class Processor:
                 self.projection.save(row,original,english,lang,'ready');self.projection.clear_retry(row);results.append({'kind':row['kind'],'status':'ready','seconds':round(time.monotonic()-started,2)})
             except Exception as exc:
                 delay=self.projection.retry_later(row,self.clock());results.append({'kind':row['kind'],'status':'retry_scheduled','error_type':type(exc).__name__,'retry_in_seconds':delay,'seconds':round(time.monotonic()-started,2)})
+            self.text_streak=min(TEXT_BURST_LIMIT,self.text_streak+1) if row['kind']=='text' else 0
         return results
 
 def run_loop(processor,scope,stop,interval=2.0,batch_size=8,report=None):

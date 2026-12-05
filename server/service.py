@@ -5,7 +5,7 @@ import json,os,signal,sqlite3,stat,threading,time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from gateway import Projection,CompositeProjection,handler
-from worker import Processor
+from worker import Processor,TEXT_BURST_LIMIT
 from local_inference import LocalTranslation,LocalWhisper
 
 class LimitedServer(ThreadingHTTPServer):
@@ -46,21 +46,34 @@ class ManagedRuntime:
         self.http=threading.Thread(target=self._guard,args=(self.server.serve_forever,),name='gateway',daemon=True);self.http.start();self.threads.append(self.http)
         t=threading.Thread(target=self._guard,args=(self._process_sources,),name='processor',daemon=True);t.start();self.threads.append(t)
     def _process_sources(self):
-        # One inference lane for both sources, round-robin. No duplicate model loading.
-        retry={};failures={}
+        # One shared inference lane, globally prioritising short text. After
+        # three attempted texts, give eligible audio a turn. Rotate sources
+        # within each kind; no extra model instance or concurrent inference.
+        retry={};failures={};cursor=0;text_streak=0
         while not self.stop.is_set():
-            for i,(worker,scope) in enumerate(self.workers):
-                if self.stop.is_set():break
-                if retry.get(i,0)>time.monotonic():continue
-                active=worker.projection.active_groups() & set(scope)
-                if not active:continue
-                try:
-                    results=worker.once(active,limit=1);failures[i]=0
-                    if results and self.report:self.report({'attempted':len(results),'ready':sum(r['status']=='ready' for r in results),'retry':sum(r['status']=='retry_scheduled' for r in results)})
-                except (OSError,sqlite3.Error):
-                    failures[i]=failures.get(i,0)+1;delay=min(60,self.interval*2**min(failures[i],6));retry[i]=time.monotonic()+delay
-                    if self.report:self.report({'status':'source_unavailable','retry_in_seconds':delay})
-            self.stop.wait(self.interval)
+            completed=False
+            order=('audio','text') if text_streak>=TEXT_BURST_LIMIT else ('text','audio')
+            for kind in order:
+                for offset in range(len(self.workers)):
+                    if self.stop.is_set():break
+                    i=(cursor+offset)%len(self.workers);worker,scope=self.workers[i]
+                    if retry.get(i,0)>time.monotonic():continue
+                    active=worker.projection.active_groups() & set(scope)
+                    if not active:continue
+                    try:
+                        results=worker.once(active,limit=1,kind=kind);failures[i]=0
+                        if not results:continue
+                        cursor=(i+1)%len(self.workers);completed=True
+                        text_streak=min(TEXT_BURST_LIMIT,text_streak+1) if kind=='text' else 0
+                        if self.report:self.report({'attempted':len(results),'kind':kind,'ready':sum(r['status']=='ready' for r in results),'retry':sum(r['status']=='retry_scheduled' for r in results)})
+                        break
+                    except (OSError,sqlite3.Error):
+                        failures[i]=failures.get(i,0)+1;delay=min(60,self.interval*2**min(failures[i],6));retry[i]=time.monotonic()+delay
+                        if self.report:self.report({'status':'source_unavailable','retry_in_seconds':delay})
+                if completed or self.stop.is_set():break
+            # Drain an existing backlog without the full idle wait, but never
+            # busy-spin. The normal polling interval still applies when idle.
+            self.stop.wait(min(self.interval,.2) if completed else self.interval)
     def close(self,timeout=15):
         self.stop.set()
         if self.threads:self.server.shutdown()

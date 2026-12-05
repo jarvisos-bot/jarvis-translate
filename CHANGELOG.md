@@ -1,6 +1,7 @@
 # Jarvis Translate changelog
 
 ## Unreleased
+- Prioritise queued text globally within the existing single inference lane, bound audio fairness to three attempted texts when audio is eligible, rotate sources and shorten backlog wait without busy-spinning. New mock-only scheduling tests pass; actual-model latency rerun remains pending.
 - v0.7.2 development: adaptive foreground polling (3 s active, 10 s idle, 30 s power-limited/offline, exponential failure backoff up to 120 s), conservative battery/thermal guard, notification permission/channel handling, no redundant background requests during foreground polling, and skip unchanged notification-state writes. 27 unit tests passed; actual isolated Android notification posting and battery constraints passed on both Claw and Fold5. Live enrolment, connected arrival testing, idle energy profiling and screen-off push delivery remain outstanding.
 - Initial automatic foreground local fallback for delayed or failed server inference, with opt-out and existing safety limits; five new policy tests, 23 Android unit tests total. Connected fallback and recovery are not accepted yet.
 - Documented owner-required non-expiring, explicitly revocable credentials and device approval enrolment. Synthetic non-expiring key regression passed; no live credential issued.
