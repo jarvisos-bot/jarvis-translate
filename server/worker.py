@@ -6,7 +6,7 @@ import json,os,sqlite3,time,uuid,urllib.request
 from pathlib import Path
 
 class Processor:
-    def __init__(self, projection, speech_url='http://127.0.0.1:8972', ai_url=None, ai_token=None, model=None, speech_model='Systran/faster-whisper-small', clock=time.time, text_provider=None):
+    def __init__(self, projection, speech_url='http://127.0.0.1:8972', ai_url=None, ai_token=None, model=None, speech_model='Systran/faster-whisper-small', clock=time.time, text_provider=None, speech_provider=None):
         self.projection=projection
         self.speech_url=speech_url.rstrip('/')
         self.ai_url=ai_url.rstrip('/') if ai_url else None
@@ -15,11 +15,13 @@ class Processor:
         self.speech_model=speech_model
         self.clock=clock
         self.text_provider=text_provider
+        self.speech_provider=speech_provider
     def request(self,url,body,headers,timeout=120):
         request=urllib.request.Request(url,data=body,headers=headers,method='POST')
         with urllib.request.urlopen(request,timeout=timeout) as response:
             return json.load(response)
     def speech(self,path,translate=False):
+        if self.speech_provider is not None:return self.speech_provider.speech(path,translate)
         if path.stat().st_size>25*1024*1024:raise ValueError('Audio too large')
         boundary=uuid.uuid4().hex;data=bytearray()
         for k,v in [('model',self.speech_model),('response_format','json' if translate else 'verbose_json')]:

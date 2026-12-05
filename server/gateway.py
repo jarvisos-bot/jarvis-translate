@@ -1,7 +1,7 @@
 """Scoped, read-only projection. Local testing only until deployment approval.
 No WhatsApp client, send methods, or collector mutation endpoints.
 """
-import hashlib,hmac,json,mimetypes,os,re,sqlite3,time
+import hashlib,hmac,json,math,mimetypes,os,re,sqlite3,time
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
@@ -28,6 +28,8 @@ class Projection:
         for key in self.keys:
             if not re.fullmatch(r'[a-f0-9]{64}',key['sha256']) or not key.get('groups'): raise ValueError('Invalid key scope')
             if not all(isinstance(g,str) and g.endswith('@g.us') for g in key['groups']): raise ValueError('Only explicit group IDs allowed')
+            if 'expires_at' in key and (type(key['expires_at']) not in (int,float) or not math.isfinite(key['expires_at'])):raise ValueError('Invalid key expiry')
+            if 'enabled' in key and type(key['enabled']) is not bool:raise ValueError('Invalid key enabled state')
         self.cache=Path(config['cache_db'])
         if self.cache.resolve()==self.source: raise ValueError('Cache must not be the collector database')
         with closing(sqlite3.connect(self.cache)) as db:
@@ -37,13 +39,17 @@ class Projection:
     def db(self):
         c=sqlite3.connect(self.source.as_uri()+'?mode=ro',uri=True,timeout=3)
         c.row_factory=sqlite3.Row;c.execute('PRAGMA query_only=ON');return c
+    def key_active(self,key):
+        return key.get('enabled',True) and key.get('expires_at',float('inf'))>time.time()
+    def active_groups(self):
+        return {g for key in self.keys if self.key_active(key) for g in key['groups']}
     def scope(self,header):
         if not header.startswith('Bearer '):return None
         candidate=header[7:]
         if not (32<=len(candidate)<=256):return None
         hashed=digest(candidate)
         for key in self.keys:
-            if hmac.compare_digest(key['sha256'],hashed):return set(key['groups'])
+            if hmac.compare_digest(key['sha256'],hashed) and self.key_active(key):return set(key['groups'])
         return None
     def groups(self,scope):
         if not scope:return []

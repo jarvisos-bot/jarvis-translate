@@ -47,7 +47,7 @@ def main(model,fixtures,threads=2,mt_model=None):
                     if item and item['status']=='ready':break
                     if reports and reports[-1].get('retry'):raise RuntimeError('Actual inference scheduled retry')
                     time.sleep(.1)
-                assert item is not None;assert incoming['arrivals']==get('/v1/updates')['arrivals'];emit({'stage':'ready','trial':i,'language':lang,'seconds':round(time.monotonic()-started,3),'original':item['original'],'english':item['english'],'model_load_seconds':processor.load_seconds,'inference_calls':processor.calls[:], 'text_calls':processor.text_provider.calls[:] if processor.text_provider else []});processor.calls.clear()
+                assert item is not None;assert incoming['arrivals']==get('/v1/updates')['arrivals'];emit({'stage':'ready','trial':i,'language':lang,'seconds':round(time.monotonic()-started,3),'original':item['original'],'english':item['english'],'model_load_seconds':processor.load_seconds,'inference_calls':processor.calls[:], 'text_calls':list(processor.text_provider.calls) if processor.text_provider else []});processor.calls.clear()
                 try:validate(item,lang)
                 except AssertionError:quality_failures.append(i);emit({'stage':'quality_failed','trial':i,'language':lang})
                 if processor.text_provider:processor.text_provider.calls.clear()

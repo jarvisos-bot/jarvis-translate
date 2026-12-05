@@ -1,0 +1,50 @@
+"""Managed-service tests use synthetic sources and injected model fixtures only."""
+import json,os,secrets,sqlite3,tempfile,time,unittest,urllib.request,urllib.error
+from pathlib import Path
+from gateway import Projection,CompositeProjection,digest,opaque
+from service import ManagedRuntime,read_private_config
+from worker import Processor
+
+class FakeTranslation:
+    def translate(self,text,language=None):return 'es','Tomorrow we open at eight.'
+
+class ServiceTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.p=Path(self.tmp.name);self.key=secrets.token_urlsafe(32)
+    def source(self,name,namespace='primary',expiry=None,enabled=True):
+        p=self.p/name;p.mkdir();media=p/'media';media.mkdir();db=p/'source.db';group=name+'@g.us';record={'sha256':digest(self.key),'groups':[group],'enabled':enabled}
+        if expiry is not None:record['expires_at']=expiry
+        with sqlite3.connect(db) as c:
+            c.executescript('CREATE TABLE groups(jid,subject,description,avatar_path); CREATE TABLE contacts(id,push_name,jid); CREATE TABLE messages(id,chat_jid,ts,kind,body,edit_count,is_deleted,sender_id); CREATE TABLE attachments(id,message_id,kind,media_status,disk_path,sha256);')
+            c.execute('INSERT INTO groups VALUES(?,?,?,?)',(group,name,'Synthetic',''));c.execute('INSERT INTO contacts VALUES(1,?,?)',('Synthetic sender','mock'));c.execute('INSERT INTO groups VALUES(?,?,?,?)',('outside@g.us','Unapproved','',''))
+        cfg={'source_db':str(db),'media_root':str(media),'cache_db':str(p/'cache.db'),'keys':[record],'namespace':namespace,'mock_groups':[group] if namespace=='mock' else []}
+        return Projection(cfg),group,db
+    def request(self,runtime,path,token=None,method='GET'):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{runtime.port}'+path,headers={'Authorization':'Bearer '+(token or self.key)},method=method),timeout=3) as r:return r.status,json.load(r)
+        except urllib.error.HTTPError as e:
+            with e:return e.code,json.load(e)
+    def test_managed_composite(self):
+        primary,pg,pdb=self.source('primary');mock,mg,mdb=self.source('mock','mock');p=CompositeProjection(primary,mock);provider=FakeTranslation();r=ManagedRuntime(p,[(Processor(primary,text_provider=provider),{pg}),(Processor(mock,text_provider=provider),{mg})],interval=.1);r.start();self.addCleanup(r.close)
+        self.assertEqual(self.request(r,'/v1/groups','bad')[0],401);self.assertEqual(self.request(r,'/api/send',method='POST')[0],405);self.assertEqual(self.request(r,'/v1/groups/'+opaque('group','outside@g.us')+'/messages')[0],404);self.assertEqual(len(self.request(r,'/v1/groups')[1]['groups']),2)
+        for g,db in ((pg,pdb),(mg,mdb)):
+            with sqlite3.connect(db) as c:c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('same-id',g,100,'text','Mañana abrimos a las ocho.',0,0,1))
+        deadline=time.monotonic()+3
+        while time.monotonic()<deadline:
+            a=self.request(r,'/v1/groups/'+primary.opaque_id('group',pg)+'/messages')[1]['messages'];b=self.request(r,'/v1/groups/'+mock.opaque_id('group',mg)+'/messages')[1]['messages']
+            if a and b and a[0]['status']==b[0]['status']=='ready':break
+            time.sleep(.05)
+        self.assertEqual(a[0]['status'],'ready');self.assertEqual(b[0]['status'],'ready');self.assertNotEqual(a[0]['id'],b[0]['id']);self.assertTrue(r.close());self.assertFalse(r.failed.is_set())
+    def test_expired_and_disabled_keys(self):
+        for name,expiry,enabled in [('expired',time.time()-1,True),('disabled',time.time()+60,False),('valid',time.time()+60,True)]:
+            p,g,db=self.source(name,expiry=expiry,enabled=enabled);expected=name=='valid';self.assertEqual(bool(p.scope('Bearer '+self.key)),expected);self.assertEqual(bool(p.active_groups()),expected)
+    def test_reject_insecure_config(self):
+        p=self.p/'config.json';p.write_text('{}');p.chmod(0o644)
+        with self.assertRaises(ValueError):read_private_config(p)
+        p.chmod(0o600);self.assertEqual(read_private_config(p),{})
+        link=self.p/'symlink';link.symlink_to(p)
+        with self.assertRaises(OSError):read_private_config(link)
+    def test_worker_outside_scope_rejected(self):
+        p,g,db=self.source('primary')
+        with self.assertRaises(ValueError):ManagedRuntime(p,[(Processor(p),{'outside@g.us'})])
+if __name__=='__main__':unittest.main(verbosity=2)
