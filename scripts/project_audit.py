@@ -28,6 +28,13 @@ def main(record=False):
             data=json.loads(decision.read_text(encoding='utf-8-sig'))['decisions'];recs={x['id']:x['revision'] for x in board['recommendations']};valid=sum(k in recs and v.get('revision')==recs[k] and v.get('decision') in ('Approved','Deferred','Rejected') for k,v in data.items());add('Local decisions','PASS',f'{valid}/{len(recs)} current decisions; not deployment authorisation')
         except (ValueError,KeyError,TypeError,AttributeError):add('Local decisions','FAIL','Unreadable decision document')
     else:add('Local decisions','PASS','No recommendations decided yet')
+    try:
+        from auth_acceptance import assess
+        observed=json.loads((ROOT/'docs/acceptance/observed-pairing-085.json').read_text(encoding='utf-8'))
+        result=assess(observed['events'],evidence_kind=observed['evidence_kind'])
+        add('Observed authentication trace','OUTSTANDING',result.reason+'; authenticated login not verified in installed build.')
+    except (ValueError,KeyError,TypeError,OSError):
+        add('Observed authentication trace','FAIL','Invalid or unavailable diagnostic evidence')
     add('Connected release gate','OUTSTANDING','Direct linked-device transport, authorised linking, actual group events and screen-off tests remain outstanding.')
     status='FAIL' if any(x['status']=='FAIL' for x in checks) else 'PASS WITH RELEASE GATES OUTSTANDING'
     report=dict(status=status,recorded_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),checks=checks)

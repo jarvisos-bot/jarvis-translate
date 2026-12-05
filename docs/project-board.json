@@ -20,7 +20,8 @@
     "Claw actual lifecycle recreation fixture PASS: same ViewModel session, one request, no cancellation on activity recreation, terminal simulated rejection, copy disabled. APK and instrumentation signatures/hash verified, no libgojni.so in fixture APK. 33 Android unit tests, zero failures. No live account access or Fold5 installation.",
     "Diagnostic source: seven native tests and 35 Android unit tests passed, including bounded stage vocabulary, timing, no secret logging, no duplicate stage logs. Current Fold5 remains 0.8.4. No live request initiated and no account data collected.",
     "0.8.5 ARM64-only diagnostic QA installed and read back on Fold5. 35 Android unit tests and seven native host tests passed. Phone instrumentation PASS including actual temporary schema, JNI diagnostic accessor idle trace empty, saved-number fixture, copy payload, explicit consent, invalid input and screenshots. Actual sanitized UI screen_attached log observed. No live request.",
-    "Actual 0.8.5 sanitized trace: local disconnect began at same recorded millisecond as handshake observation, then cleanup completed 372ms later. Native code confirms explicit return and deferred disconnect. No authenticated connection event verified. No identifiers or credentials retained."
+    "Actual 0.8.5 sanitized trace: local disconnect began at same recorded millisecond as handshake observation, then cleanup completed 372ms later. Native code confirms explicit return and deferred disconnect. No authenticated connection event verified. No identifiers or credentials retained.",
+    "Offline auth evidence verifier and nine regression tests PASS; exact recorded Fold5 trace fails authentication acceptance. Synthetic complete flow cannot satisfy live acceptance. No live adapter change or installation."
   ],
   "outstanding": [
     {
@@ -42,7 +43,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Same-phone genuine code pairing and selected group discovery",
-      "next": "Owner manually attempted linking in installed v0.8.5. Allowlisted JarvisLinkDiag trace independently observed socket_connect_returned 1350ms, code_ready 2059ms, handshake_observed 9468ms, local_disconnect_started 9468ms, cleanup_complete 9840ms and terminal handshake_observed_connection_unverified. No configuration_detach or interruption in this attempt trace. Confirms intentional local termination at intermediate handshake; not evidence of completed authentication or the precise server-side outcome. No further account requests or credential handling. Connected release remains blocked."
+      "next": "Owner manually attempted linking in installed v0.8.5. Allowlisted JarvisLinkDiag trace independently observed socket_connect_returned 1350ms, code_ready 2059ms, handshake_observed 9468ms, local_disconnect_started 9468ms, cleanup_complete 9840ms and terminal handshake_observed_connection_unverified. No configuration_detach or interruption in this attempt trace. Confirms intentional local termination at intermediate handshake; not evidence of completed authentication or the precise server-side outcome. No further account requests or credential handling. Connected release remains blocked. Added offline ordered authentication evidence verifier and failing observed-trace regression; current live transport unchanged. A supported explicitly authorised account connection with verified scope is still required."
     },
     {
       "id": "JT-LOCAL-004",

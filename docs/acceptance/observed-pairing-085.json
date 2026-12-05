@@ -1,0 +1,18 @@
+{
+  "evidence_kind": "observed_diagnostic",
+  "build": "0.8.5-local-diagnostic",
+  "source": "Allowlisted Fold5 diagnostic trace recorded in commit 9dde7ca",
+  "events": [
+    {"stage":"attempt_started","elapsed_ms":0},
+    {"stage":"storage_ready","elapsed_ms":10},
+    {"stage":"client_initialised","elapsed_ms":14},
+    {"stage":"channel_ready","elapsed_ms":15},
+    {"stage":"socket_connect_returned","elapsed_ms":1350},
+    {"stage":"code_request_started","elapsed_ms":1725},
+    {"stage":"code_ready","elapsed_ms":2059},
+    {"stage":"handshake_observed","elapsed_ms":9468},
+    {"stage":"local_disconnect_started","elapsed_ms":9468},
+    {"stage":"cleanup_complete","elapsed_ms":9840},
+    {"stage":"terminal","elapsed_ms":9840}
+  ]
+}
