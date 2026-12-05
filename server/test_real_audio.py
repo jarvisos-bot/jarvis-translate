@@ -7,6 +7,15 @@ from http.server import ThreadingHTTPServer
 from gateway import Projection,handler,digest,opaque
 from worker import Processor
 
+def validate(item,language):
+    assert item['status']=='ready' and item['language']==language and item['original'] and item['english']
+    if language=='en':
+        assert item['english']==item['original'] and 'tomorrow' in item['original'].lower()
+    else:
+        import re
+        assert ('ocho' in item['original'].lower() or re.search(r'\b8\b',item['original'])) and ('eight' in item['english'].lower() or re.search(r'\b8\b',item['english']))
+        assert 'mañana' in item['original'].lower() and 'tomorrow' in item['english'].lower()
+
 def main(language="en"):
     with tempfile.TemporaryDirectory() as tmp:
         p=Path(tmp);db=p/'source.sqlite';media=p/'media';media.mkdir();group='mock@g.us';key=secrets.token_urlsafe(32)
@@ -25,11 +34,7 @@ def main(language="en"):
             print(json.dumps({'stage':'received','seconds':round(time.monotonic()-started,3),'status':pending['status']}),flush=True)
             result=Processor(projection).once({group});print(json.dumps({'stage':'processing','result':result}),flush=True)
             item=get(endpoint)['messages'][0];print(json.dumps({'stage':'retrieved','seconds':round(time.monotonic()-started,2),'status':item['status'],'language':item['language'],'original':item['original'],'english':item['english']}),flush=True)
-            assert item['status']=='ready' and item['language']==language and item['original'] and item['english']
-            if language=='en':
-                assert item['english']==item['original'] and 'tomorrow' in item['original'].lower()
-            else:
-                assert 'ocho' in item['original'].lower() and ('eight' in item['english'].lower() or '8' in item['english'])
+            validate(item,language)
         finally:srv.shutdown();srv.server_close();thread.join()
 if __name__=='__main__':
     import sys
