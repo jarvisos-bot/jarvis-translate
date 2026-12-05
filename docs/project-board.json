@@ -1,7 +1,7 @@
 {
   "project": "Jarvis Translate",
-  "goal": "Phone-only direct connection to an explicitly authorised WhatsApp data source, no always-on personal server. Initial app is a receive-and-translate interface with no outgoing user actions; owner accepts that an authorised underlying transport may have read/write capabilities and normal protocol acknowledgements. Explicitly selected groups, local translation/voice, revision history, briefings, notifications and measured battery impact. No automatic replies or live group writes.",
-  "baseline": "0.8.5 Fold5 diagnostic / local disconnect at handshake verified / owner revised transport requirements to app-level receive-only / live authentication unresolved",
+  "goal": "Deliver a usable WhatsApp translation app through an explicitly authorised data source. Owner requests server-backed fallback if direct linking remains blocked. Initial app has no outgoing user actions; preserve selected-group retention, translation/voice, briefings, notifications and battery requirements.",
+  "baseline": "Direct v0.8.5 authentication blocked; owner requested server-backed fallback; legacy v0.7.3 preserved, connected release not available",
   "verified": [
     "Legacy server and auth source preserved at b15761d on legacy-server-v0.7.3; active refactor removes the obsolete server runtime.",
     "Local text and voice inference passed in the previous isolated builds; new build acceptance pending.",
@@ -22,7 +22,8 @@
     "0.8.5 ARM64-only diagnostic QA installed and read back on Fold5. 35 Android unit tests and seven native host tests passed. Phone instrumentation PASS including actual temporary schema, JNI diagnostic accessor idle trace empty, saved-number fixture, copy payload, explicit consent, invalid input and screenshots. Actual sanitized UI screen_attached log observed. No live request.",
     "Actual 0.8.5 sanitized trace: local disconnect began at same recorded millisecond as handshake observation, then cleanup completed 372ms later. Native code confirms explicit return and deferred disconnect. No authenticated connection event verified. No identifiers or credentials retained.",
     "Offline auth evidence verifier and nine regression tests PASS; exact recorded Fold5 trace fails authentication acceptance. Synthetic complete flow cannot satisfy live acceptance. No live adapter change or installation.",
-    "2026-12-05 owner clarification: underlying authorised connection need not be protocol-read-only; initial app remains receive-and-translate with no reply or sending actions. Source review found no existing application send/reply/reaction/membership action surface. No new APK or auth capability deployed."
+    "2026-12-05 owner clarification: underlying authorised connection need not be protocol-read-only; initial app remains receive-and-translate with no reply or sending actions. Source review found no existing application send/reply/reaction/membership action surface. No new APK or auth capability deployed.",
+    "2026-12-05: remote main a6acb2d and preserved legacy-server-v0.7.3 b15761d independently reviewed. Legacy Android and isolated server inference/notification evidence exists; production auth and connected acceptance explicitly outstanding. Owner now prefers server fallback if direct blocked. No live access or APK distribution change."
   ],
   "outstanding": [
     {
@@ -44,7 +45,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Same-phone genuine code pairing and selected group discovery",
-      "next": "Owner manually attempted linking in installed v0.8.5. Allowlisted JarvisLinkDiag trace independently observed socket_connect_returned 1350ms, code_ready 2059ms, handshake_observed 9468ms, local_disconnect_started 9468ms, cleanup_complete 9840ms and terminal handshake_observed_connection_unverified. No configuration_detach or interruption in this attempt trace. Confirms intentional local termination at intermediate handshake; not evidence of completed authentication or the precise server-side outcome. No further account requests or credential handling. Connected release remains blocked. Added offline ordered authentication evidence verifier and failing observed-trace regression; current live transport unchanged. A supported explicitly authorised account connection with verified scope is still required. Owner clarified that protocol-level read-only capability is not required for initial authorised connection; app-level restrictions remain. This removes the protocol-read-only design gate but does not establish authentication. Existing experimental path still ends at intermediate handshake, prior live attempts failed, and official linked-device documentation excludes unofficial clients. No further linking requests or auth changes made."
+      "next": "Owner manually attempted linking in installed v0.8.5. Allowlisted JarvisLinkDiag trace independently observed socket_connect_returned 1350ms, code_ready 2059ms, handshake_observed 9468ms, local_disconnect_started 9468ms, cleanup_complete 9840ms and terminal handshake_observed_connection_unverified. No configuration_detach or interruption in this attempt trace. Confirms intentional local termination at intermediate handshake; not evidence of completed authentication or the precise server-side outcome. No further account requests or credential handling. Connected release remains blocked. Added offline ordered authentication evidence verifier and failing observed-trace regression; current live transport unchanged. A supported explicitly authorised account connection with verified scope is still required. Owner clarified that protocol-level read-only capability is not required for initial authorised connection; app-level restrictions remain. This removes the protocol-read-only design gate but does not establish authentication. Existing experimental path still ends at intermediate handshake, prior live attempts failed, and official linked-device documentation excludes unofficial clients. No further linking requests or auth changes made. Owner requests returning to the server-backed architecture if direct authentication cannot be completed. Keep this direct-client task blocked, preserve history; no additional live pairing attempts."
     },
     {
       "id": "JT-LOCAL-004",
@@ -65,7 +66,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Usable Fold5 connected release",
-      "next": "0.8.5 remains installed. Revised owner requirement permits underlying read/write capability but forbids outbound application features. Actual authorised authentication and local receive acceptance remain blocked."
+      "next": "Owner requires an installable signed APK through existing private F-Droid, without ADB. Direct release blocked. Server-backed fallback preserved at b15761d (legacy-server-v0.7.3); its deployment-readiness document confirms no approved production app identity/group scope, configured TLS gateway, integrated connected acceptance, or connected production release. The legitimate administrator enrolment and existing approved access workflow are required; do not substitute a test credential, broaden collector access or reroute around authentication controls. No installation or gateway deployment performed."
     }
   ],
   "recommendations": [
