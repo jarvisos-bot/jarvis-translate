@@ -27,3 +27,7 @@ Required additional connected-app gate: with the same approved real key and isol
 ## v0.7.2 notification and power acceptance - 2026-12-05
 
 The same checksum-verified signed app and instrumentation APKs installed on Claw and Fold5. Both returned `status=PASS` for actual native Android notification posting using synthetic mock arrival metadata. Verified generic private content, opt-out/hidden mock/initial baseline suppression, deduplication, notification permission, battery-not-low and connected-network scheduling constraints. Neither device has a battery-optimisation exemption for this package. Fold5 battery was 21% at completion; no model downloads were repeated. These are native delivery and policy tests, not an authenticated gateway-to-device test, real energy profile, or screen-off push verification. Server enrolment is not deployed; neither device has live group access.
+
+## v0.7.3 Claw native identity and group-selector acceptance
+
+Both signed acceptance APKs matched their build SHA-256 and installed successfully. Instrumentation reported `status=PASS`: real Android Keystore signing, stable installation UUID, separate proof-purpose binding, newest-first native group selector, inline owner briefing, exact synthetic descriptions, actual synthetic bitmap, explicit missing-image labels, mock labels, 320/600 dp layouts and click navigation. This did not submit a real enrolment request or connect to live data. Fold5 remains on the prior isolated build; no further disconnected phone preview was installed.

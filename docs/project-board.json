@@ -1,7 +1,7 @@
 {
   "project": "Jarvis Translate",
   "goal": "Install the usable signed app on the Fold5 with a genuine approved read-only key for exactly three live staff groups and one isolated mock group. Verify automatic arrival, translation, display and notifications using newly injected messages exclusively in the mock group. Live WhatsApp groups must never receive writes, test messages, reactions or read receipts. Claw QA first. Verify server-primary processing, automatic on-device fallback on processing failure or excessive delay, and recovery without duplicate translations or notifications. QA and production application keys have no automatic expiry; access must remain explicitly revocable and replaceable. Prefer server-approved device enrolment on first launch, with manual server-issued key as an alternative.",
-  "baseline": "v0.7.2-development / Claw and Fold5 native notification acceptance passed",
+  "baseline": "v0.7.3-development / Claw group-selector and native Keystore acceptance passed",
   "verified": [
     "Claw Herdr space, direct SSH and emulator boot verified",
     "Claw Android 35 x86-64: signed v0.7.0 APK installed; text 159 ms, Spanish voice 2184 ms, English voice 1355 ms; synthetic accuracy gate passed",
@@ -17,7 +17,8 @@
     "Backend scheduler regression: 24 tests discovered, 23 passed and one platform-specific skip; mock-only queue priority, bounded audio fairness and missing-media handling verified.",
     "Fold5 package inventory: old 0.2.0-preview demo, current isolated 0.7.2-development acceptance package and its instrumentation package. No connected production package or gateway. Mock-only selector backend test passed; 25 backend tests discovered, 24 passed and one platform-specific skip.",
     "2026-12-05 10:22 UTC: documented WA collector health returned HTTP 200 / status ok; watchdog and collector mount-guard last runs successful. Direct container gateway health and journals not accessible under current identity. No bridge changes.",
-    "Device enrolment component: seven new synthetic-only tests use genuine ECDSA P-256 signatures, verify explicit approval, reader denial, scope limits, replay/concurrent claim, expiry of pending requests, non-expiring credential at year 2100, persistence and revocation. Backend suite 32 discovered, one platform-specific skip; 27 Android unit tests and signed development build passed."
+    "Device enrolment component: seven new synthetic-only tests use genuine ECDSA P-256 signatures, verify explicit approval, reader denial, scope limits, replay/concurrent claim, expiry of pending requests, non-expiring credential at year 2100, persistence and revocation. Backend suite 32 discovered, one platform-specific skip; 27 Android unit tests and signed development build passed.",
+    "Claw v0.7.3: checksum-matched signed APKs installed; native Android Keystore P-256 signing, persistent installation identity and purpose binding passed. Group selector native ordering, inline owner briefing, fixture description/image, missing-image labels and narrow/wide layout passed. Instrumentation status PASS; no live access."
   ],
   "outstanding": [
     {
@@ -116,7 +117,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Approved device enrolment and administrator device list",
-      "next": "Implemented isolated SQLite device enrolment registry with real P-256 proof, explicit injected admin authorizer, separate registration/claim challenges, single-use claim, non-expiring hashed credential, scope restriction and explicit revocation. Seven new backend tests passed. Android Keystore identity code and acceptance APK compile. Real administrator integration, HTTPS request/approval/claim endpoints, app enrolment screen, gateway credential lookup and approved live deployment remain outstanding; neither real device is authorised."
+      "next": "Isolated device registry and native Android Keystore identity passed cryptographic backend tests and actual Claw instrumentation. Still requires approved administrator integration, HTTPS enrolment endpoints, app request/approval screen and credential lookup integration. No live enrolment service or real device credential issued."
     },
     {
       "id": "JT-015",
@@ -130,7 +131,7 @@
       "priority": "P1",
       "state": "Testing",
       "title": "Real group metadata, activity ordering and inline owner briefings",
-      "next": "Preserve exact WhatsApp names/descriptions and avatar provenance; label missing photos and descriptions. Sort newest visible text/audio first across all authorised groups, empty groups last. Synthetic mock selector backend test passed; Android native selector test and live gateway acceptance pending. Distinguish QA, Demo and production app labels. Retain old installed preview until explicit removal approval."
+      "next": "Claw v0.7.3 native selector passed newest-first ordering, inline owner briefing, exact fixture descriptions, fixture bitmap rendering, missing-image labels, mock labels and 320/600 dp layouts. Live metadata requires approved gateway; Fold5 remains on v0.7.2 isolated build to avoid another disconnected preview."
     }
   ],
   "recommendations": [
