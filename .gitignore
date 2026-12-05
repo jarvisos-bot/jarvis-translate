@@ -9,3 +9,8 @@ private/
 google-services.json
 
 app/src/debug/assets/private-preview/
+
+__pycache__/
+*.pyc
+
+.kotlin/

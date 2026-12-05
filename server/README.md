@@ -1,0 +1,9 @@
+# Read-only gateway and test harness
+
+This is a development backend, not a provisioned production service. It binds to loopback by default, accepts only scoped bearer credentials whose SHA-256 digests are configured privately, enforces the explicit group-ID set on all requests, denies writes and opens its source database read-only. Media requests must resolve to existing files inside the configured media directory and be associated with an authorised group. Cache data is kept in a separate SQLite file.
+
+Use a dedicated, isolated synthetic database for integration tests. `python3 -m unittest -v test_gateway.py` tests scope, message receipt and media access. It deliberately uses a reference translation to test cache semantics only. `python3 -u test_real_audio.py` injects a newly arrived synthetic recording, invokes the local speech model and verifies that the actual model result reaches the read API. Neither test connects to or changes WhatsApp. `worker.py` supplies the inference processing interface; production deployment still needs a separately scoped model token, a private runtime and a supervised worker with rate limits and backoff, TLS, retention policy, and notifications.
+
+Do not publish keys, private source databases, real group identifiers, group pictures, or employee data. A production mock group must be isolated from the real collector and flagged `is_mock`; local hiding is persistent across app restarts and never issues a deletion command to WhatsApp. Production deployment is blocked until the authentication and negative-access tests are repeated in the deployed environment.
+
+A `mock_source` configuration can provide a separate synthetic projection. Use `namespace: mock`, disjoint mock group IDs, a separate source/cache database and a separate media root; both projections independently validate credentials and use namespaced opaque IDs. The client can hide that group locally.
