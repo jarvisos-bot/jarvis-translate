@@ -4,7 +4,7 @@
 - Installed a project-scoped Herdr control panel in Claw Android QA, with outstanding work, recommendation decisions, README, changelog and deterministic QA.
 - Fixed Windows SQLite test-fixture connection cleanup; 17 tests discovered, one platform-specific skip per OS, remaining tests passed. POSIX private configuration continues to fail closed on unsupported platforms.
 - Added conditional phone-local and mainland Ecuador timestamps for text and voice messages, preserving the UTC source instant.
-- Fixed foreground arrival observation and initial revision refresh, respected notification opt-in, and bounded JSON response size. v0.7.1 development build: 18 Android unit tests passed, including six timestamp tests. Claw UI and connected-app acceptance remain outstanding.
+- Fixed foreground arrival observation and initial revision refresh, respected notification opt-in, and bounded JSON response size. v0.7.1 development build: 18 Android unit tests passed, including six timestamp tests. Claw native text and voice timestamp views passed, along with actual Whisper Base and text inference. Connected-app acceptance remains outstanding.
 
 ## 0.7.0-development - 2026-12-05
 - Replaced mobile Whisper Tiny with multilingual Whisper Base INT8 (161 MB download).

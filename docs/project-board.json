@@ -1,14 +1,15 @@
 {
   "project": "Jarvis Translate",
-  "goal": "An installed, read-only app that authenticates, receives new bilingual text and voice messages automatically, displays original and English, and delivers notifications. Claw QA before Fold5; no WhatsApp writes.",
-  "baseline": "v0.7.1-development (build and unit tests passed; device QA pending)",
+  "goal": "Install the usable signed application on the Fold5, authenticate with a working approved read-only key, automatically receive and translate new text and voice notes, render original and English with conditional local/Ecuador timestamps, and verify notification delivery. Claw QA first; no WhatsApp writes.",
+  "baseline": "v0.7.1-development / Claw native-view and actual model acceptance passed",
   "verified": [
     "Claw Herdr space, direct SSH and emulator boot verified",
     "Claw Android 35 x86-64: signed v0.7.0 APK installed; text 159 ms, Spanish voice 2184 ms, English voice 1355 ms; synthetic accuracy gate passed",
     "Home1: 16 backend tests and actual isolated service inference passed; 7 Android unit tests passed",
     "Read-only scope, denied writes, separated mock source and expired key checks tested locally",
     "Herdr project panel installed, native check passed, pane focused and visually checked; cross-platform audit passed with 17 discovered backend tests, one platform-inapplicable skip on each OS",
-    "v0.7.1 dual-ABI acceptance build: 18 Android unit tests passed (six timestamp, five foreground-refresh, seven arrival-policy tests)."
+    "v0.7.1 dual-ABI acceptance build: 18 Android unit tests passed (six timestamp, five foreground-refresh, seven arrival-policy tests).",
+    "Claw v0.7.1 installed; native message timestamp rendering passed in Ecuador, UK summer date rollover and equivalent-offset legacy UTC cases; actual text 585 ms, Spanish voice 2383 ms, English voice 1213 ms. Instrumentation status PASS."
   ],
   "outstanding": [
     {
@@ -35,9 +36,9 @@
     {
       "id": "JT-004",
       "priority": "P0",
-      "state": "To do",
+      "state": "Testing",
       "title": "Fold5 Whisper Base acceptance",
-      "next": "Repeat the emulator-passed model test on the physical phone after authorised connection; broaden Spanish/English fixtures."
+      "next": "Same checksum-verified v0.7.1 build passed Claw acceptance; repeat on Fold5 using existing authorised Home1 ADB connection. Claw pairing remains separate."
     },
     {
       "id": "JT-005",
@@ -93,7 +94,7 @@
       "priority": "P1",
       "state": "Testing",
       "title": "Conditional local and Ecuador message timestamps",
-      "next": "Six timezone unit tests passed, including equal offsets, UK daylight saving, date rollover and legacy UTC. Signed build passed; actual Claw UI and Fold5 acceptance pending."
+      "next": "Six timestamp unit tests and Claw native view tests passed (text and audio, single and dual timestamps, UK summer and date rollover). Fold5 confirmation pending."
     }
   ],
   "recommendations": [

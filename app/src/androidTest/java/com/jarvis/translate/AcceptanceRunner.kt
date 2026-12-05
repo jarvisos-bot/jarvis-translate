@@ -25,6 +25,7 @@ class AcceptanceRunner:Instrumentation(){
             require(!PrivateApi.configured()){ "Acceptance package must not connect to a real gateway" }
             require(args.getString("download_models")=="yes"){"Explicit model-download consent required"}
             val c=targetContext
+            MessageUiAcceptance.run(this,report)
             val connectivity=requireNotNull(c.getSystemService(android.net.ConnectivityManager::class.java)){"Connectivity service unavailable"}
             val deadline=SystemClock.elapsedRealtime()+15_000
             var wifi=false;var unmetered=false;var validated=false;var present=false
