@@ -10,3 +10,7 @@
 Prior changelog: legacy-server-v0.7.3.
 
 - Offline signed build and 17 unit tests passed. Actual Claw native encrypted archive/revision and selector acceptance passed. Direct linked-device transport, live notifications and connected Fold5 release remain outstanding.
+
+- Fold5 v0.8.0 archive and group-selector acceptance passed.
+- Pinned dual-ABI native dependency probe built and verified. Actual account connection remains unimplemented.
+- 0.8.1: remove all application screenshot restrictions per explicit owner correction. No screenshot block is enabled on any app screen. Native navigation regression passed on installed Fold5 v0.8.1. Native ARM64 dependency probe also passed. No genuine pairing code yet.

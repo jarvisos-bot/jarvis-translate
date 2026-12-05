@@ -2,7 +2,6 @@ package com.jarvis.translate
 
 import android.os.Bundle
 import android.view.View
-import android.view.WindowManager
 import android.widget.*
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
@@ -30,7 +29,7 @@ class MainActivity:ComponentActivity(){
     private var processing:Job?=null
     private val speechPicker=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()){uri->val cb=pickedSpeech;pickedSpeech=null;if(uri!=null)cb?.invoke(uri)}
     private fun dp(n:Int)=ui.dp(n)
-    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){val cb=backAction;if(cb!=null)cb()else{isEnabled=false;onBackPressedDispatcher.onBackPressed();isEnabled=true}}});groups()}
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){val cb=backAction;if(cb!=null)cb()else{isEnabled=false;onBackPressedDispatcher.onBackPressed();isEnabled=true}}});groups()}
     override fun onStop(){super.onStop();processing?.cancel()}
     override fun onDestroy(){processing?.cancel();offlineTranslator?.close();archive.close();super.onDestroy()}
     private fun groupShell(title:String,subtitle:String){
@@ -48,7 +47,7 @@ class MainActivity:ComponentActivity(){
     }
     private fun linkSetup(){
         groupShell("Link your WhatsApp account","DIRECT PHONE CONNECTION · NOT LINKED");backAction={groups()};val c=list();ui.add(c,ui.action("‹ Back to groups"){groups()});ui.add(c,ui.text("Link with phone number",21f,ui.white,true),12)
-        ui.add(c,ui.text("This is the planned same-device pairing flow. The direct transport is not installed in this build, so a genuine linking code cannot be requested yet.",14f,ui.muted),6)
+        ui.add(c,ui.text("Pairing code unavailable. The connection adapter is not implemented in this build. This is not a WhatsApp authentication error.",14f,ui.muted),6)
         ui.add(c,ui.text("1. When available, request a code in Jarvis Translate.\n2. Open WhatsApp → Linked devices → Link a device → Link with phone number instead.\n3. Verify the device name and enter the eight-character code yourself.\n4. Return here and select the groups to archive.",14f),14)
         ui.add(c,ui.text("Unofficial linked-device clients can lead to account restrictions. First test using a separate account. Never share your linking code with another person or enter it into a chat.",13f,ui.muted),12)
         val button=ui.action("Request linking code (transport unavailable)"){};button.isEnabled=false;button.alpha=.5f;ui.add(c,button,10)

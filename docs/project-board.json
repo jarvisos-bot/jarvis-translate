@@ -1,12 +1,15 @@
 {
   "project": "Jarvis Translate",
   "goal": "Phone-only direct linked-device client, no always-on personal server. Genuine phone-number pairing, explicitly selected groups, read-only operations, local translation/voice, revision history, owner briefings, notifications and measured battery impact. No live group writes.",
-  "baseline": "0.8.0-local-development / Claw native archive and group-selector PASS / transport absent",
+  "baseline": "0.8.1-local-development / Fold5 screenshot navigation and native ARM64 JNI PASS / live transport absent",
   "verified": [
     "Legacy server and auth source preserved at b15761d on legacy-server-v0.7.3; active refactor removes the obsolete server runtime.",
     "Local text and voice inference passed in the previous isolated builds; new build acceptance pending.",
     "Public project evaluation: Doppel is closest but sends messages by default; Tether QR-only in reviewed documentation; WhatsMeow supports phone-number codes. No third-party app installed.",
-    "0.8.0: 17 current Android unit tests passed, including 9 archive policy tests. Signed builds and Claw native archive/selector instrumentation PASS: Android Keystore encrypted payload reopen, observed edits/deletion, no recovery of unknown deleted originals, scope and ephemeral filtering, deleted content excluded from briefing, native sorting and image fixture. No live access."
+    "0.8.0: 17 current Android unit tests passed, including 9 archive policy tests. Signed builds and Claw native archive/selector instrumentation PASS: Android Keystore encrypted payload reopen, observed edits/deletion, no recovery of unknown deleted originals, scope and ephemeral filtering, deleted content excluded from briefing, native sorting and image fixture. No live access.",
+    "Fold5 v0.8.0 signed APK installed, native archive and group selector instrumentation PASS. No live account or group access.",
+    "Pinned native toolchain, WhatsMeow dependency integrity, two host probe tests and both Android ELF targets verified. AAR SHA-256 71de91592ce49dcd9fabd7584a00b162b6f1a58f1c0e0d4c74b9cd95fa81b481. Probe does not connect to an account.",
+    "Fold5 v0.8.1 installed: screenshot restrictions entirely removed from app source. Native group, setup and model window-flag navigation regression PASS; JNI loaded Android/arm64 Go 1.27.4 pinned WhatsMeow. Offline only; no connection API exported."
   ],
   "outstanding": [
     {
@@ -14,21 +17,21 @@
       "priority": "P0",
       "state": "Done",
       "title": "Remove legacy server/auth and verify local archive",
-      "next": "Retired server code and auth dependencies removed from active tree; verified rollback branch preserved. 17 Android unit tests passed. Signed checksum-matched APKs installed on Claw and native encrypted archive, revisions/deletion, scope exclusion, briefing and group-selector tests passed."
+      "next": "Retired server and auth dependencies removed; rollback branch preserved. 17 Android unit tests passed, and actual Fold5 and Claw encrypted archive and selector tests passed."
     },
     {
       "id": "JT-LOCAL-002",
       "priority": "P0",
-      "state": "Blocked",
+      "state": "Testing",
       "title": "Audited direct WhatsApp transport, both Android ABIs",
-      "next": "Actual direct protocol adapter is absent. Go and clang are installed; gomobile and Android NDK not installed. Obtain and review reproducible native build and protocol behaviour before test-account linking. No remote ADB re-pairing is needed for Fold5; existing authorised Home1 connection is healthy."
+      "next": "Pinned dual-ABI AAR built, Fold5 native ARM64 load and offline contract verified. x86-64 runtime test pending. Actual account connection and receive-only behaviour unimplemented. No approved live pairing or credential/session created."
     },
     {
       "id": "JT-LOCAL-003",
       "priority": "P0",
       "state": "To do",
       "title": "Same-phone genuine code pairing and selected group discovery",
-      "next": "User-performed official WhatsApp confirmation on dedicated test account after transport review. Never request or submit a code remotely; no mock pairing claim."
+      "next": "No genuine code available. Implement approved direct transport and user-operated linking on a dedicated test account. Owner enters genuine code locally in official WhatsApp. Never fabricate a code, remotely submit a credential or reuse an existing session."
     },
     {
       "id": "JT-LOCAL-004",

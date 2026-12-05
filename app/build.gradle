@@ -6,6 +6,9 @@ android {
     if (project.findProperty('apiBase') || project.findProperty('authBase') || project.findProperty('mockDemo')) throw new GradleException('Legacy server and demo build flags are retired')
     applicationId 'com.jarvis.translate'
     def acceptance = project.findProperty('acceptanceTest') == 'true'
+    def probe = project.findProperty('nativeProbe') == 'true'
+    if (probe && !acceptance) throw new GradleException('Native dependency probe is restricted to isolated acceptance')
+    buildConfigField 'boolean', 'NATIVE_PROBE', probe ? 'true' : 'false'
     manifestPlaceholders = [appLabel: acceptance ? 'Jarvis Translate Local QA' : 'Jarvis Translate']
     buildConfigField 'boolean', 'ACCEPTANCE_TEST', acceptance ? 'true' : 'false'
     if (project.findProperty('acceptanceTest') == 'true') {
@@ -15,14 +18,19 @@ android {
     testInstrumentationRunner 'com.jarvis.translate.AcceptanceRunner'
     minSdk 28
     targetSdk 35
-    versionCode 11
-    versionName '0.8.0-local-development'
+    versionCode 12
+    versionName '0.8.1-local-development'
   }
   buildFeatures { buildConfig true }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
   kotlinOptions { jvmTarget='17' }
 }
 dependencies {
+  if (project.findProperty('nativeProbe') == 'true') {
+    def aar = rootProject.file('native/transport-probe/build/transport-probe.aar')
+    if (!aar.isFile()) throw new GradleException('Build the pinned native dependency probe first')
+    implementation files(aar)
+  }
   testImplementation 'junit:junit:4.13.2'
   // Preserve the previously tested cached AndroidX versions after removing server dependencies.
   implementation 'androidx.core:core-ktx:1.15.0'
