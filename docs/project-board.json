@@ -22,6 +22,13 @@
   ],
   "outstanding": [
     {
+      "id": "JT-017",
+      "priority": "P0",
+      "state": "To do",
+      "title": "Build mobile Jarvis Translate PWA frontend",
+      "next": "Owner requests Jarvis on Home1 to develop a mobile-first progressive web app, separate from the Android build. Build the frontend against the documented scoped gateway contract, with a fail-closed disconnected state, group selector, original and English message display, voice-note playback controls, briefing, refresh and installable PWA shell. No mocked conversations or fake successful login in the user-facing app. No message sending controls. The existing JT-001 and JT-014 authorisation prerequisites remain separate and blocked; do not provision access, retrieve private live data, change auth or ACLs, use existing credentials, publish a live deployment, or route around prior denied operations. Develop and test UI offline using empty-state or isolated non-content fixtures. No worker dispatch verified: Jarvis CLI reports missing AI token and canonical Paperclip API refused connection on 2026-12-05. This is a saved project request, not an active worker assignment."
+    },
+    {
       "id": "JT-001",
       "priority": "P0",
       "state": "Blocked",
