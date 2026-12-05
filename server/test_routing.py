@@ -24,6 +24,18 @@ class RoutingTest(unittest.TestCase):
         self.assertEqual(next_route(plan,[],30),'phone')
         self.assertEqual(next_route(plan,['phone'],30),'gpu')
         self.assertIsNone(next_route(plan,['phone'],1))
+    def test_server_failure_local_backup_and_recovery(self):
+        initial=rank(self.job,[self.gpu,self.phone],self.now)
+        self.assertEqual(next_route(initial,[],30),'gpu')
+        failed=rank(self.job,[replace(self.gpu,available=False),self.phone],self.now)
+        self.assertEqual(next_route(failed,['gpu'],20),'phone')
+        self.assertIsNone(next_route(failed,['gpu','phone'],20))
+        recovered=rank(self.job,[self.gpu,self.phone],self.now)
+        self.assertEqual(next_route(recovered,[],30),'gpu')
+    def test_backup_requires_fresh_approved_and_safe_route(self):
+        for bad in (replace(self.phone,approved=False),replace(self.phone,thermal_ok=False),replace(self.phone,model_installed=False),replace(self.phone,observed_at=950)):
+            plan=rank(self.job,[replace(self.gpu,available=False),bad],self.now)
+            self.assertIsNone(next_route(plan,['gpu'],30))
     def test_no_guessing(self):
         plan=rank(self.job,[replace(self.gpu,realtime_factor=float('nan'))],self.now)
         self.assertEqual(plan['ordered'],[])

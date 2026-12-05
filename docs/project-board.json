@@ -1,6 +1,6 @@
 {
   "project": "Jarvis Translate",
-  "goal": "Install the usable signed app on the Fold5 with a genuine approved read-only key for exactly three live staff groups and one isolated mock group. Verify automatic arrival, translation, display and notifications using newly injected messages exclusively in the mock group. Live WhatsApp groups must never receive writes, test messages, reactions or read receipts. Claw QA first.",
+  "goal": "Install the usable signed app on the Fold5 with a genuine approved read-only key for exactly three live staff groups and one isolated mock group. Verify automatic arrival, translation, display and notifications using newly injected messages exclusively in the mock group. Live WhatsApp groups must never receive writes, test messages, reactions or read receipts. Claw QA first. Verify server-primary processing, automatic on-device fallback on processing failure or excessive delay, and recovery without duplicate translations or notifications.",
   "baseline": "v0.7.1-development / Claw and Fold5 isolated acceptance passed",
   "verified": [
     "Claw Herdr space, direct SSH and emulator boot verified",
@@ -32,7 +32,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Full connected-app acceptance",
-      "next": "Requires authorised live gateway and genuine scoped key. Test the three live groups by reading only. Inject fresh text and audio solely into the separate mock group; verify automatic arrival, translation, display and notification."
+      "next": "Requires approved live gateway and genuine scoped key. Read the three live groups only. Inject fresh text/audio solely into the separate mock group. Verify server-primary processing, deliberate inference failure with local fallback, recovery, original/English rendering and actual notifications; never treat access denial as a fallback trigger."
     },
     {
       "id": "JT-004",
@@ -96,6 +96,13 @@
       "state": "Done",
       "title": "Conditional local and Ecuador message timestamps",
       "next": "Six unit tests and native message view checks on Claw and Fold5 passed. Equal offset deduplication, UK DST, date rollover and legacy UTC verified."
+    },
+    {
+      "id": "JT-013",
+      "priority": "P0",
+      "state": "To do",
+      "title": "Automatic server-to-device fallback and recovery acceptance",
+      "next": "Existing server and Fold5 actual model tests passed independently. Phone fallback is manual and route ranking is not wired into the app. Implement and verify bounded automatic local fallback for already authorised content while foreground, with installed models, battery/thermal limits, no duplicate work or notifications, and server result precedence on recovery. If gateway access is denied or unavailable and audio was not already retrieved, fail safely; do not bypass the gateway. Mock-group injections only."
     }
   ],
   "recommendations": [

@@ -1,4 +1,4 @@
-# Proposed hybrid model routing (not implemented)
+# Hybrid model routing: implemented components and remaining integration
 
 Keep the scoped, read-only server as the default: it receives and processes messages even if all Android clients are closed. Prefer a warm accelerated speech worker managed through JarvisAI placement; benchmark multilingual faster-whisper tiny/base/small with appropriate compute types on available authorised machines. Do not assume a different API wrapper alone fixes inference latency. Cache original transcripts, English translations and summaries by input hash and processing version. Avoid external processing of employee conversations without appropriate permission.
 
@@ -10,8 +10,16 @@ Benchmark the same synthetic English and Ecuadorian Spanish clips (3, 10, 30, 60
 
 References: https://github.com/ggml-org/whisper.cpp ; https://huggingface.co/ggerganov/whisper.cpp ; https://developers.google.com/ml-kit/language/translation/android
 
-Implementation update: the development Android client now integrates the pinned sherpa-onnx native runtime and downloadable 104 MB multilingual Whisper Tiny INT8 model pack instead of the initially proposed GGML pack. The runtime and model provenance, controls and remaining device tests are documented in [offline-speech.md](offline-speech.md). The route ranking policy has executable unit tests in `server/test_routing.py`; production scheduling integration is still outstanding.
+Implementation update: the development Android client now integrates the pinned sherpa-onnx native runtime and downloadable 161 MB multilingual Whisper Base INT8 model pack instead of the initially proposed GGML pack. The runtime and model provenance, controls and remaining device tests are documented in [offline-speech.md](offline-speech.md). The route ranking policy has executable unit tests in `server/test_routing.py`; production scheduling integration is still outstanding. Whisper Tiny failed the Spanish quality gate; Base passed actual isolated Claw and Fold5 v0.7.1 tests.
 
 ### Always-on CPU fallback benchmark
 
 The optional `LocalTranslation` provider runs a pinned INT8 OPUS-MT Spanish-to-English model with local language identification and passes English text through unchanged. It refuses uncertain or unsupported languages and oversized inputs instead of fabricating a result. Voice notes can reuse the original Whisper transcript without a second speech inference. See `server/test-results.md` for the measured synthetic comparisons. Whisper Tiny failed the Spanish opening-time check, so retain Small as the candidate default; no automatic production route is enabled. The model conversion is attributed to Helsinki-NLP/OPUS-MT and Prukario (CC-BY 4.0). This route does not replace nuanced contextual analysis or summary inference.
+
+## Required hybrid acceptance (owner instruction, 2026-12-05)
+
+Keep the authorised server as the always-on primary processing route. Local phone models are the backup when inference fails or exceeds the configured latency budget, for already authorised and available inputs only. A failed authentication or revoked scope is not a processing failure and must never trigger an access workaround. If the gateway is offline, do not claim that unavailable new messages or audio can be retrieved. The current client has manual, foreground-only fallback; automatic failover and recovery remain unimplemented.
+
+Test fresh synthetic text and voice only in the isolated mock group: normal server processing, induced inference failure/timeout, automatic phone fallback with installed models, recovery to server results, edits and deduplication, battery/thermal/background constraints, and missing model or missing media handling. Verify the UI source label, no duplicate translations or notifications, no new model downloads without consent, and no live-group writes. Live acceptance requires the genuine approved scoped key and private endpoint.
+
+Observed independent evidence: actual managed Home1 server inference on synthetic data (burst: Spanish text 2.699 s, Spanish audio 10.092 s); Fold5 actual local model test (Spanish text 287 ms, Spanish voice 1635 ms, English voice 1282 ms). These are not matched production end-to-end measurements. Neither proves automatic failover.
