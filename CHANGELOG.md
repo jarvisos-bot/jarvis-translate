@@ -27,3 +27,9 @@
 ## Earlier development
 - Read-only bilingual group UI, encrypted session storage, separate mock group, downloadable local models and manual local processing fallback.
 - Public v0.2.0-preview is not a usable live release. Production gateway, credential, real group scope and notification acceptance remain outstanding.
+
+## 0.7.4-server-signin-qa
+
+- Restore Google sign-in entry and existing API-key entry with fail-closed endpoint configuration.
+- Validate scoped access and update response before encrypted session persistence; ignore stale results and show categorised errors.
+- 34 Android unit tests passed; signed isolated acceptance APK verified. Production gateway and live authentication remain outstanding.

@@ -18,8 +18,8 @@ android {
     buildConfigField 'boolean', 'MOCK_DEMO', (project.findProperty('mockDemo') == 'true' ? 'true' : 'false')
     minSdk 28
     targetSdk 35
-    versionCode 10
-    versionName '0.7.3-development'
+    versionCode 17
+    versionName '0.7.4-server-signin-qa'
     buildConfigField 'String', 'AUTH_BASE', '"' + (project.findProperty('authBase') ?: '') + '"'
     buildConfigField 'String', 'API_BASE', '"' + (project.findProperty('apiBase') ?: '') + '"'
   }

@@ -81,11 +81,48 @@ class MainActivity:ComponentActivity() {
     private fun label(s:String,size:Float=16f,color:Int=Color.WHITE,heavy:Boolean=false)=TextView(this).apply{text=s;textSize=size;setTextColor(color);if(heavy)setTypeface(null,Typeface.BOLD);setPadding(0,dp(4),0,dp(4));setTextIsSelectable(true)}
     private fun button(s:String,action:()->Unit)=Button(this).apply{text=s;isAllCaps=false;setOnClickListener{action()}}
     private fun screen(title:String,subtitle:String){stopAudio();root=box().apply{setBackgroundColor(dark);fitsSystemWindows=true};setContentView(root);root.addView(label(title,25f,Color.WHITE,true));root.addView(label(subtitle,13f,accent))}
-    private fun login(note:String="Connect using your authorised read-only API key."){
-        foregroundRefresh=null;foregroundRevision=null;backAction=null;generation++;token=null;groupShell(if(BuildConfig.ACCEPTANCE_TEST)"Jarvis Translate QA" else "Jarvis Translate",if(BuildConfig.ACCEPTANCE_TEST)"ISOLATED QA · ${BuildConfig.VERSION_NAME} · NOT CONNECTED" else "NOT CONNECTED")
-        val content=list();ui.add(content,ui.text("Connect to your groups",23f,ui.white,true),12);ui.add(content,ui.text(if(PrivateApi.configured())note else "The private group gateway has not been provisioned. Real conversations are unavailable in this build.",14f,ui.muted),8);val key=EditText(this).apply{hint="Enter read-only API key";setHintTextColor(ui.muted);setTextColor(ui.white);setSingleLine(true);inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO;setPadding(dp(14),dp(14),dp(14),dp(14));background=ui.round(ui.bubble,14);isEnabled=PrivateApi.configured()};ui.add(content,key,16);val connect=ui.action("Connect", "Verify read-only API key"){val value=key.text.toString().trim();key.text.clear();if(value.isNotEmpty())verifyKey(value)};connect.isEnabled=PrivateApi.configured();connect.alpha=if(connect.isEnabled)1f else .45f;ui.add(content,connect,8);ui.add(content,ui.text("Access is limited to explicitly approved groups. No WhatsApp messages can be sent.",12f,ui.muted),6);ui.add(content,ui.divider(),16);ui.add(content,ui.action("Offline models & local translation"){localModels()},12)
+    private fun login(note:String="Use Google sign-in or an administrator-issued scoped API key."){
+        foregroundRefresh=null;foregroundRevision=null;backAction=null;generation++;token=null
+        groupShell(if(BuildConfig.ACCEPTANCE_TEST)"Jarvis Translate QA" else "Jarvis Translate",if(BuildConfig.ACCEPTANCE_TEST)"ISOLATED QA · ${BuildConfig.VERSION_NAME} · NOT CONNECTED" else "NOT CONNECTED")
+        val content=list();val availability=ServerSignInOptions(PrivateApi.configured(),PrivateApi.googleConfigured())
+        ui.add(content,ui.text("Connect to your groups",23f,ui.white,true),12)
+        ui.add(content,ui.text(if(availability.apiKey)note else "The private group gateway is not configured in this build. No live conversations are available.",14f,ui.muted),8)
+        val google=ui.action("Sign in with Google","Use the authorised account chooser"){signIn()};google.isEnabled=availability.google;google.alpha=if(google.isEnabled)1f else .45f;ui.add(content,google,8)
+        if(!availability.google&&availability.apiKey)ui.add(content,ui.text("Google sign-in is not configured. Use an existing administrator-issued API key.",12f,ui.muted),6)
+        val key=EditText(this).apply{hint="Enter scoped API key";setHintTextColor(ui.muted);setTextColor(ui.white);setSingleLine(true);inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO;isSaveEnabled=false;setPadding(dp(14),dp(14),dp(14),dp(14));background=ui.round(ui.bubble,14);isEnabled=availability.apiKey};ui.add(content,key,16)
+        val connect=ui.action("Connect", "Verify scoped API key"){val value=key.text.toString().trim();key.text.clear();if(value.isNotEmpty())verifyKey(value)};connect.isEnabled=availability.apiKey;connect.alpha=if(connect.isEnabled)1f else .45f;ui.add(content,connect,8)
+        ui.add(content,ui.text("Access requires server approval. This app cannot send WhatsApp messages.",12f,ui.muted),6);ui.add(content,ui.divider(),16);ui.add(content,ui.action("Offline models & local translation"){localModels()},12)
     }
-    private fun verifyKey(candidate:String){if(!PrivateApi.configured()||BuildConfig.MOCK_DEMO)return;val g=++generation;lifecycleScope.launch{try{val initial=withContext(Dispatchers.IO){PrivateApi.get("/v1/groups",candidate);PrivateApi.get("/v1/updates",candidate)};if(g!=generation)return@launch;SessionStore.save(this@MainActivity,candidate);token=candidate;foregroundRevision=initial.getString("revision");BackgroundUpdates.observe(this@MainActivity,initial,candidate,true);BackgroundUpdates.enable(this@MainActivity);groups()}catch(_:Exception){if(g==generation)login("API key rejected or gateway unavailable.")}}}
+    private fun beginSignIn(message:String):Int {
+        foregroundRefresh=null;groupShell("Jarvis Translate","CONNECTING")
+        val content=list();ui.add(content,ui.text(message,18f,ui.white,true),16)
+        backAction={login("Connection cancelled. No session was accepted.")}
+        ui.add(content,ui.action("Cancel"){backAction?.invoke()},12)
+        return generation
+    }
+    private suspend fun acceptScopedSession(candidate:String,g:Int){
+        val initial=withContext(Dispatchers.IO){ScopedSignIn.verify(candidate,
+            validateGroups={PrivateApi.get("/v1/groups",candidate).getJSONArray("groups");Unit},
+            validateUpdates={PrivateApi.get("/v1/updates",candidate).also{require(it.getString("revision").isNotBlank())}})}
+        if(g!=generation)return
+        try {
+            SessionStore.save(this,candidate);token=candidate;foregroundRevision=initial.getString("revision")
+            BackgroundUpdates.observe(this,initial,candidate,true);BackgroundUpdates.enable(this);groups()
+        }catch(e:Exception){token=null;SessionStore.clear(this);BackgroundUpdates.disable(this);throw e}
+    }
+    private fun connectionError(e:Exception):String=when(e){
+        is PrivateApi.Denied->"Access denied. Ask your authorised administrator to check the app and group permissions."
+        is java.net.UnknownHostException->"Cannot find the private gateway. Check your connection."
+        is java.net.SocketTimeoutException->"Connection timed out. No session was accepted."
+        is javax.net.ssl.SSLException->"Secure gateway connection failed. No session was accepted."
+        is androidx.credentials.exceptions.GetCredentialCancellationException->"Google sign-in cancelled."
+        else->"Sign-in could not be completed. Verify the gateway and account approval."
+    }
+    private fun verifyKey(candidate:String){
+        if(!PrivateApi.configured()||BuildConfig.MOCK_DEMO)return
+        val g=beginSignIn("Verifying approved group access…")
+        lifecycleScope.launch{try{acceptScopedSession(candidate,g)}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(g==generation)login(connectionError(e))}}
+    }
     private fun localModels(){
         foregroundRefresh=null;groupShell("Offline models","LOCAL TEXT TRANSLATION · NO ACCOUNT REQUIRED");backAction={if(BuildConfig.MOCK_DEMO)demoGroups()else if(token!=null)groups()else login()};val content=list();ui.add(content,ui.action("‹ Back"){backAction?.invoke()});ui.add(content,ui.text("Spanish → English",20f,ui.white,true),8);ui.add(content,ui.text("Google ML Kit • on-device translation • approximately 30 MB per language pack",13f,ui.muted),6)
         val status=ui.text("Checking downloaded models…",14f,ui.green,true);ui.add(content,status,14);val options=com.google.mlkit.nl.translate.TranslatorOptions.Builder().setSourceLanguage(com.google.mlkit.nl.translate.TranslateLanguage.SPANISH).setTargetLanguage(com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH).build();offlineTranslator?.close();val client=com.google.mlkit.nl.translate.Translation.getClient(options);offlineTranslator=client;val manager=com.google.mlkit.common.model.RemoteModelManager.getInstance();val model=com.google.mlkit.nl.translate.TranslateRemoteModel.Builder(com.google.mlkit.nl.translate.TranslateLanguage.SPANISH).build();val g=generation;var ready=false;var busy=false
@@ -112,19 +149,22 @@ class MainActivity:ComponentActivity() {
         for((id,title) in listOf("mock_es" to "Test Spanish recording","mock_en" to "Test English recording")){val res=resources.getIdentifier(id,"raw",packageName);if(res!=0){val v=ui.action(title){test{resources.openRawResource(res)}};actions.add(v);ui.add(content,v,4)}}
         update();lifecycleScope.launch{try{val available=LocalSpeech.ready(this@MainActivity);if(g==generation)setReady(available)}catch(_:Exception){if(g==generation)status.text="Model check failed"}}
     }
-    private fun signIn(){if(!PrivateApi.googleConfigured()){login("This preview has no private gateway configuration. No conversations are accessible.");return};val g=++generation;screen("Jarvis Translate","Google sign-in");root.addView(label("Verifying account…"));lifecycleScope.launch{try{
-        val c=withContext(Dispatchers.IO){PrivateApi.auth("/api/native/google/challenge",JSONObject().put("app","jarvis-translate").put("device_key",deviceKey))};val nonce=c.getString("nonce")
-        val opt=GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false).setServerClientId(c.getString("server_client_id")).setNonce(nonce).setAutoSelectEnabled(false).build()
-        val credential=CredentialManager.create(this@MainActivity).getCredential(this@MainActivity,GetCredentialRequest.Builder().addCredentialOption(opt).build()).credential
-        require(credential is CustomCredential && credential.type==GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
-        val id=GoogleIdTokenCredential.createFrom(credential.data).idToken
-        val grant=withContext(Dispatchers.IO){PrivateApi.auth("/api/native/google/exchange",JSONObject().put("app","jarvis-translate").put("device_key",deviceKey).put("nonce",nonce).put("id_token",id))}
-        if(g!=generation)return@launch;token=grant.getString("session_token");SessionStore.save(this@MainActivity,token!!);groups()
-    }catch(_:Exception){if(g==generation)login("Sign-in unavailable or account not authorised. Try again.")}}}
-    private fun apiKeyLogin(){
-        if(!PrivateApi.configured()){login("Private API is not configured. No conversations are accessible.");return}
-        val input=EditText(this).apply{hint="Paste scoped app API key";inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD;importantForAutofill=android.view.View.IMPORTANT_FOR_AUTOFILL_NO}
-        android.app.AlertDialog.Builder(this).setTitle("API key sign-in").setView(input).setNegativeButton("Cancel",null).setPositiveButton("Verify"){_,_->val candidate=input.text.toString().trim();input.text.clear();if(candidate.isEmpty())return@setPositiveButton;val g=++generation;lifecycleScope.launch{try{val initial=withContext(Dispatchers.IO){PrivateApi.get("/v1/groups",candidate);PrivateApi.get("/v1/updates",candidate)};if(g!=generation)return@launch;SessionStore.save(this@MainActivity,candidate);token=candidate;foregroundRevision=initial.getString("revision");BackgroundUpdates.observe(this@MainActivity,initial,candidate,true);BackgroundUpdates.enable(this@MainActivity);groups()}catch(_:Exception){if(g==generation)login("API key was rejected or the gateway is unavailable.")}}}.show()
+    private fun signIn(){
+        if(!PrivateApi.googleConfigured()||BuildConfig.MOCK_DEMO){login("Google sign-in is not configured.");return}
+        val g=beginSignIn("Waiting for Google account approval…")
+        lifecycleScope.launch{try{
+            val c=withContext(Dispatchers.IO){PrivateApi.auth("/api/native/google/challenge",JSONObject().put("app","jarvis-translate").put("device_key",deviceKey))}
+            if(g!=generation)return@launch
+            val nonce=c.getString("nonce");require(nonce.isNotBlank())
+            val opt=GetGoogleIdOption.Builder().setFilterByAuthorizedAccounts(false).setServerClientId(c.getString("server_client_id")).setNonce(nonce).setAutoSelectEnabled(false).build()
+            val credential=CredentialManager.create(this@MainActivity).getCredential(this@MainActivity,GetCredentialRequest.Builder().addCredentialOption(opt).build()).credential
+            if(g!=generation)return@launch
+            require(credential is CustomCredential && credential.type==GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL)
+            val id=GoogleIdTokenCredential.createFrom(credential.data).idToken
+            val grant=withContext(Dispatchers.IO){PrivateApi.auth("/api/native/google/exchange",JSONObject().put("app","jarvis-translate").put("device_key",deviceKey).put("nonce",nonce).put("id_token",id))}
+            if(g!=generation)return@launch
+            acceptScopedSession(grant.getString("session_token"),g)
+        }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){if(g==generation)login(connectionError(e))}}
     }
     private fun groupShell(title:String,subtitle:String){
         backAction=null;pickedSpeech=null;autoCandidates.clear();localJob?.cancel();offlineTranslator?.close();offlineTranslator=null;stopAudio();generation++;root=ui.col();root.setBackgroundColor(ui.bg);root.fitsSystemWindows=true;setContentView(root)

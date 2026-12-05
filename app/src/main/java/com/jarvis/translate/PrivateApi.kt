@@ -60,7 +60,7 @@ internal object SessionStore {
         (ks.getKey(alias,null) as? SecretKey)?.let{return it}
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore").apply { init(KeyGenParameterSpec.Builder(alias,KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build()) }.generateKey()
     }
-    fun save(c:Context,token:String) { val x=Cipher.getInstance("AES/GCM/NoPadding"); x.init(Cipher.ENCRYPT_MODE,key()); prefs(c).edit().putString("token",Base64.encodeToString(x.iv+x.doFinal(token.toByteArray()),Base64.NO_WRAP)).commit() }
+    fun save(c:Context,token:String) { val x=Cipher.getInstance("AES/GCM/NoPadding"); x.init(Cipher.ENCRYPT_MODE,key()); check(prefs(c).edit().putString("token",Base64.encodeToString(x.iv+x.doFinal(token.toByteArray()),Base64.NO_WRAP)).commit()){ "Unable to save session securely" } }
     fun get(c:Context):String? = try { val v=prefs(c).getString("token",null); if(v==null) null else { val b=Base64.decode(v,Base64.NO_WRAP); val x=Cipher.getInstance("AES/GCM/NoPadding"); x.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,b.copyOfRange(0,12))); String(x.doFinal(b.copyOfRange(12,b.size))) } } catch(_:Exception){clear(c);null}
     fun clear(c:Context) { prefs(c).edit().clear().commit() }
 }

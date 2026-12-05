@@ -31,3 +31,9 @@ The same checksum-verified signed app and instrumentation APKs installed on Claw
 ## v0.7.3 Claw native identity and group-selector acceptance
 
 Both signed acceptance APKs matched their build SHA-256 and installed successfully. Instrumentation reported `status=PASS`: real Android Keystore signing, stable installation UUID, separate proof-purpose binding, newest-first native group selector, inline owner briefing, exact synthetic descriptions, actual synthetic bitmap, explicit missing-image labels, mock labels, 320/600 dp layouts and click navigation. This did not submit a real enrolment request or connect to live data. Fold5 remains on the prior isolated build; no further disconnected phone preview was installed.
+
+## v0.7.4 server sign-in QA (2026-12-05)
+
+Restored the existing Google account chooser entry to the login screen, enabled only when both configured HTTPS endpoints are available. API-key entry remains available only with a configured API. Both existing login mechanisms now validate the scoped groups and updates endpoints before saving the encrypted session. User cancellation invalidates late results; raw server errors and credentials are not displayed. Session storage must report a successful commit. Removed unused duplicate API-key dialog. No server permissions, credentials, endpoints, or production authentication settings changed.
+
+Offline acceptance build compiled with `-PacceptanceTest=true` and no gateway URLs. 34 Android unit tests passed, including seven new scoped sign-in tests. `apksigner verify` passed; `aapt dump badging` identifies `com.jarvis.translate.acceptance` versionCode 17, versionName `0.7.4-server-signin-qa`. APK SHA256 b872cb23d30eafe580194a1e3524d66681b6b23789ff7b4bd820f3f54d9fd84b. No device installation, live account requests, device approval, or connected group retrieval verified. Do not publish this isolated package as a production release.
