@@ -15,7 +15,8 @@
     "Fold5 v0.8.3 installed and native offline acceptance PASS, including actual temporary database schema. Owner screenshot subsequently showed official WhatsApp Logging in after manual code entry. PairSuccess and permanent connection are not established.",
     "Owner screenshot confirms end-to-end pairing failed despite intermediate handshake report. Reviewed pinned upstream QR channel and event definitions: PairSuccess and authenticated Connected are distinct. Source corrected to report handshake only; no credential data recorded.",
     "0.8.4 signed QA build succeeded: six native host tests and 26 Android unit tests passed. Copy control and local encrypted number preset source added; phone acceptance pending. No live account request.",
-    "Fold5 v0.8.4 installation read back. Native link_test_only instrumentation PASS: code-first layout, eight-character copy payload, encrypted synthetic preset storage/reopen, consent gate, invalid input, actual temporary schema and screenshots allowed. No live request or real number provisioning."
+    "Fold5 v0.8.4 installation read back. Native link_test_only instrumentation PASS: code-first layout, eight-character copy payload, encrypted synthetic preset storage/reopen, consent gate, invalid input, actual temporary schema and screenshots allowed. No live request or real number provisioning.",
+    "Owner screenshot of 0.8.4 shows both saved-number slots populated and setup reset to Not requested during official login. Activity lifecycle cancellation confirmed in source; actual recreation not independently observed. No numbers or linking codes recorded."
   ],
   "outstanding": [
     {
@@ -37,7 +38,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Same-phone genuine code pairing and selected group discovery",
-      "next": "Owner screenshot shows official WhatsApp Could not link device while QA reports Pairing test completed. Upstream QRChannelSuccess is PairSuccess; authenticated Connected is distinct. Temporary test deliberately ends at PairSuccess. Exact reason for official failure is unverified. Correct false success status in source. No further account attempts, reconnect, credential persistence, or live group reads performed. Check official Linked devices for any experimental entry and remove it if present. Owner requested code at top, copy button, and remembered UK/Ecuador number shortcuts. Implemented encrypted local preferences with explicit import/save; no real numbers or code stored in repository. One tap on a saved number after explicit per-attempt test-account consent uses the existing request path. No automatic retries, no new live request; official link failure remains unresolved."
+      "next": "Latest owner screenshot of installed 0.8.4 shows both saved-number shortcuts present, local setup state Not requested while official WhatsApp is Logging in. Source review confirms MainActivity.onDestroy and groupShell close LocalLinkTestUi, which cancels its transient native attempt; configuration-driven recreation can therefore interrupt it. The actual cause of the observed reset is unconfirmed. This is separate from the prior failed end-to-end authentication and intentional handshake-only termination. Do not treat code entry or handshake as connected success. No further live request or session persistence was performed."
     },
     {
       "id": "JT-LOCAL-004",
