@@ -16,12 +16,13 @@ import javax.crypto.spec.GCMParameterSpec
 internal object PrivateApi {
     private val auth = BuildConfig.AUTH_BASE.trimEnd('/')
     private val api = BuildConfig.API_BASE.trimEnd('/')
-    fun configured() = auth.startsWith("https://") && api.startsWith("https://")
+    fun configured() = api.startsWith("https://")
+    fun googleConfigured() = configured() && auth.startsWith("https://")
     class Denied: Exception()
     fun auth(path:String, data:JSONObject) = json(auth, path, data, null)
     fun get(path:String, token:String) = json(api, path, null, token)
     private fun connection(base:String,path:String,token:String?):HttpURLConnection {
-        require(configured() && path.startsWith('/') && !path.startsWith("//"))
+        require(!BuildConfig.MOCK_DEMO && configured() && base.startsWith("https://") && path.startsWith('/') && !path.startsWith("//"))
         val c=URL(base+path).openConnection() as HttpURLConnection
         c.instanceFollowRedirects=false; c.connectTimeout=10000; c.readTimeout=20000
         if(token!=null) c.setRequestProperty("Authorization","Bearer $token")

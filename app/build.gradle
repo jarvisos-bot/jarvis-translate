@@ -4,6 +4,8 @@ android {
   compileSdk 36
   defaultConfig {
     applicationId 'com.jarvis.translate'
+    if (project.findProperty('mockDemo') == 'true') applicationIdSuffix '.demo'
+    buildConfigField 'boolean', 'MOCK_DEMO', (project.findProperty('mockDemo') == 'true' ? 'true' : 'false')
     minSdk 28
     targetSdk 35
     versionCode 1
