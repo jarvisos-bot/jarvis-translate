@@ -1,3 +1,4 @@
+from contextlib import closing
 """Actual service-process acceptance, isolated synthetic records only.
 Run in a network-disabled CPU test container with pinned local model files.
 """
@@ -12,7 +13,7 @@ def main(speech_model,text_model,fixtures):
         def emit(value):print(json.dumps(value,ensure_ascii=False),flush=True)
         def source(name,namespace):
             d=root/name;d.mkdir();media=d/'media';media.mkdir();db=d/'source.sqlite';group=name+'@g.us'
-            with sqlite3.connect(db) as c:
+            with closing(sqlite3.connect(db)) as c, c:
                 c.executescript('CREATE TABLE groups(jid,subject,description,avatar_path); CREATE TABLE contacts(id,push_name,jid); CREATE TABLE messages(id,chat_jid,ts,kind,body,edit_count,is_deleted,sender_id); CREATE TABLE attachments(id,message_id,kind,media_status,disk_path,sha256);')
                 c.execute('INSERT INTO groups VALUES(?,?,?,?)',(group,'Synthetic '+name,'Test only',''));c.execute('INSERT INTO groups VALUES(?,?,?,?)',('excluded@g.us','Excluded','',''));c.execute('INSERT INTO contacts VALUES(1,?,?)',('Fictional speaker','synthetic'))
             cfg={'source_db':str(db),'media_root':str(media),'cache_db':str(d/'cache.sqlite'),'namespace':namespace,'mock_groups':[group] if namespace=='mock' else [],'keys':[{'sha256':digest(key),'groups':[group],'expires_at':time.time()+300}]}
@@ -33,9 +34,9 @@ def main(speech_model,text_model,fixtures):
             assert request('/v1/groups','invalid')[0]==401;assert request('/api/send',method='POST')[0]==405;assert request('/v1/groups/'+opaque('group','excluded@g.us')+'/messages')[0]==404
             groups=request('/v1/groups')[1]['groups'];assert len(groups)==2 and sum(g['is_mock'] for g in groups)==1;emit({'stage':'scope_and_write_protection','status':'PASS'})
             baseline=request('/v1/updates')[1];started=time.monotonic();file=mm/'voice.wav';shutil.copyfile(Path(fixtures)/'mock_es.wav',file)
-            with sqlite3.connect(pdb) as c:
+            with closing(sqlite3.connect(pdb)) as c, c:
                 c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('text-es',pg,100,'text','Mañana abrimos a las ocho.',0,0,1));c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('text-en',pg,101,'text','Thank you, I will see everyone tomorrow morning.',0,0,1))
-            with sqlite3.connect(mdb) as c:
+            with closing(sqlite3.connect(mdb)) as c, c:
                 c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('voice-es',mg,102,'audio','',0,0,1));c.execute('INSERT INTO attachments VALUES(?,?,?,?,?,?)',(1,'voice-es','audio','saved','/data/media/voice.wav','synthetic'))
             incoming=request('/v1/updates')[1];assert incoming['arrivals']!=baseline['arrivals'];ready={};end=started+45
             while time.monotonic()<end:

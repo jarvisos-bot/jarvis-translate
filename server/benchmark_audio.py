@@ -1,3 +1,4 @@
+from contextlib import closing
 """Actual automatic-ingestion benchmark, using only bundled synthetic recordings.
 Runs inside an isolated CPU test container, with a cached public model and no network.
 """
@@ -21,7 +22,7 @@ class InProcessWhisper(Processor):
 def main(model,fixtures,threads=2,mt_model=None):
     with tempfile.TemporaryDirectory() as tmp:
         p=Path(tmp);db=p/'source.sqlite';media=p/'media';media.mkdir();group='synthetic@g.us';key=secrets.token_urlsafe(32)
-        with sqlite3.connect(db) as c:
+        with closing(sqlite3.connect(db)) as c, c:
             c.executescript('CREATE TABLE groups(jid,subject,description,avatar_path); CREATE TABLE contacts(id,push_name,jid); CREATE TABLE messages(id,chat_jid,ts,kind,body,edit_count,is_deleted,sender_id); CREATE TABLE attachments(id,message_id,kind,media_status,disk_path,sha256);')
             c.execute('INSERT INTO groups VALUES(?,?,?,?)',(group,'Test group','Synthetic only',''));c.execute('INSERT INTO contacts VALUES(1,?,?)',('Mock speaker','mock'))
         projection=Projection({'source_db':str(db),'media_root':str(media),'cache_db':str(p/'cache.sqlite'),'keys':[{'sha256':digest(key),'groups':[group]}]});srv=ThreadingHTTPServer(('127.0.0.1',0),handler(projection));http_thread=threading.Thread(target=srv.serve_forever,daemon=True);http_thread.start();base='http://127.0.0.1:'+str(srv.server_port);processor=InProcessWhisper(projection,model,threads);
@@ -38,7 +39,7 @@ def main(model,fixtures,threads=2,mt_model=None):
             assert not get(endpoint)['messages'];worker.start()
             for i,lang in enumerate(('en','es','es'),1):
                 file=media/f'voice-{i}.wav';shutil.copyfile(Path(fixtures)/f'mock_{lang}.wav',file);before=get('/v1/updates');started=time.monotonic();mid=f'synthetic-{i}'
-                with sqlite3.connect(db) as c:
+                with closing(sqlite3.connect(db)) as c, c:
                     c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',(mid,group,int(time.time()*1000),'audio','',0,0,1));c.execute('INSERT INTO attachments VALUES(?,?,?,?,?,?)',(i,mid,'audio','saved','/data/media/'+file.name,digest(mid)))
                 incoming=get('/v1/updates');assert incoming['arrivals']!=before['arrivals'];emit({'stage':'received','trial':i,'language':lang,'seconds':round(time.monotonic()-started,3)})
                 deadline=started+45;item=None
@@ -55,7 +56,7 @@ def main(model,fixtures,threads=2,mt_model=None):
                 import re
                 for lang,original in [('es','Mañana abrimos a las ocho.'),('en','Thank you, I will see everyone tomorrow morning.')]:
                     mid='text-'+lang;started=time.monotonic();before=get('/v1/updates')['arrivals']
-                    with sqlite3.connect(db) as c:c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',(mid,group,int(time.time()*1000),'text',original,0,0,1))
+                    with closing(sqlite3.connect(db)) as c, c:c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',(mid,group,int(time.time()*1000),'text',original,0,0,1))
                     item=None
                     while time.monotonic()-started<15:
                         item=next((m for m in get(endpoint)['messages'] if m['id']==opaque('message',mid)),None)

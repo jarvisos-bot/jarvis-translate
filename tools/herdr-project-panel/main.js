@@ -1,5 +1,5 @@
-import { View, div, TextView } from "gpui-kit";
-import { v_flex, h_flex } from "gpui-base";
+import { View, div } from "gpui-kit";
+import { v_flex, h_flex, TextView } from "gpui-base";
 import { theme, props, checking, readTextFile, writeTextFile, exec, notify } from "herdr";
 const sections = ["Outstanding", "Recommendations", "README", "Changelog", "QA"];
 const sample = {project:"Jarvis Translate", goal:"Verify the complete read-only app",baseline:"QA",verified:["Emulator model test"],outstanding:[{id:"JT-TEST",priority:"P0",state:"Blocked",title:"Connected acceptance",next:"Independent device evidence required"}],recommendations:[{id:"JT-RTEST",revision:1,priority:"P1",title:"Improve model selection",reason:"Test accuracy first"}]};

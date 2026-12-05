@@ -69,6 +69,7 @@ class ManagedRuntime:
         return not any(t.is_alive() for t in self.threads)
 
 def read_private_config(path):
+    if os.name!="posix" or not hasattr(os,"O_NOFOLLOW"):raise ValueError("Private deployment configuration requires POSIX file protections")
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
     with os.fdopen(fd,'r') as f:
         st=os.fstat(f.fileno())

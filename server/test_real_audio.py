@@ -1,3 +1,4 @@
+from contextlib import closing
 """Actual inference smoke test: inserts a new synthetic audio source record.
 Only artificial audio is read; no WhatsApp source or external credentials.
 """
@@ -19,7 +20,7 @@ def validate(item,language):
 def main(language="en"):
     with tempfile.TemporaryDirectory() as tmp:
         p=Path(tmp);db=p/'source.sqlite';media=p/'media';media.mkdir();group='mock@g.us';key=secrets.token_urlsafe(32)
-        with sqlite3.connect(db) as c:
+        with closing(sqlite3.connect(db)) as c, c:
             c.executescript('CREATE TABLE groups(jid,subject,description,avatar_path); CREATE TABLE contacts(id,push_name,jid); CREATE TABLE messages(id,chat_jid,ts,kind,body,edit_count,is_deleted,sender_id); CREATE TABLE attachments(id,message_id,kind,media_status,disk_path,sha256);')
             c.execute('INSERT INTO groups VALUES(?,?,?,?)',(group,'Test group','Synthetic only',''));c.execute('INSERT INTO contacts VALUES(1,?,?)',('Mock speaker','mock'))
         projection=Projection({'source_db':str(db),'media_root':str(media),'cache_db':str(p/'cache.sqlite'),'keys':[{'sha256':digest(key),'groups':[group]}]});srv=ThreadingHTTPServer(('127.0.0.1',0),handler(projection));thread=threading.Thread(target=srv.serve_forever,daemon=True);thread.start();base='http://127.0.0.1:'+str(srv.server_port)
@@ -28,7 +29,7 @@ def main(language="en"):
         try:
             endpoint='/v1/groups/'+opaque('group',group)+'/messages';assert not get(endpoint)['messages'];before=get('/v1/updates')['revision'];started=time.monotonic()
             fixture=Path(__file__).resolve().parents[1]/('app/src/debug/res/raw/mock_'+language+'.wav');shutil.copyfile(fixture,media/'new.wav')
-            with sqlite3.connect(db) as c:
+            with closing(sqlite3.connect(db)) as c, c:
                 c.execute('INSERT INTO messages VALUES(?,?,?,?,?,?,?,?)',('new-audio',group,int(time.time()*1000),'audio','',0,0,1));c.execute('INSERT INTO attachments VALUES(?,?,?,?,?,?)',(1,'new-audio','audio','saved','/data/media/new.wav','synthetic'))
             pending=get(endpoint)['messages'][0];assert pending['status']=='transcription_pending';assert get('/v1/updates')['revision']!=before
             print(json.dumps({'stage':'received','seconds':round(time.monotonic()-started,3),'status':pending['status']}),flush=True)
