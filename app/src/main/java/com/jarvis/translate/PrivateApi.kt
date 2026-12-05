@@ -38,6 +38,14 @@ internal object PrivateApi {
             return JSONObject(c.inputStream.bufferedReader().use { it.readText() })
         } finally { c.disconnect() }
     }
+    fun groupAvatar(id:String,token:String):android.graphics.Bitmap? {
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
+        val c=connection(api,"/v1/groups/$id/avatar",token)
+        try { if(c.responseCode==404)return null; if(c.responseCode in listOf(401,403))throw Denied();check(c.responseCode==200);check(c.contentType?.startsWith("image/")==true)
+            val bytes=c.inputStream.use { input -> val out=java.io.ByteArrayOutputStream();val buf=ByteArray(8192);while(true){val n=input.read(buf);if(n<0)break;check(out.size()+n<=2*1024*1024);out.write(buf,0,n)};out.toByteArray() }
+            val bounds=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds);check(bounds.outWidth in 1..8192&&bounds.outHeight in 1..8192);val opts=android.graphics.BitmapFactory.Options().apply{inSampleSize=maxOf(1,maxOf(bounds.outWidth,bounds.outHeight)/256)};return android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
+        } finally { c.disconnect() }
+    }
     fun audio(ctx:Context,id:String,token:String):java.io.File {
         require(id.matches(Regex("[A-Za-z0-9_-]{1,128}")))
         val c=connection(api,"/v1/audio/$id",token); val f=java.io.File.createTempFile("voice-",".audio",ctx.cacheDir)
