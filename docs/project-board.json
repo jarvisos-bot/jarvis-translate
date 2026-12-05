@@ -14,7 +14,9 @@
     "Non-expiring synthetic credential regression passed at simulated year 2100, including scope and explicit disable. 23 Android unit tests passed, including five new automatic fallback policy cases; signed development build passed. Connected fallback not yet verified.",
     "v0.7.2 signed build passed 27 Android unit tests, including four adaptive polling and battery/thermal policy tests. Backend audit 20 tests discovered, one platform-inapplicable skip.",
     "v0.7.2 signed APK and test APK installed on Claw emulator and Fold5. Both native NotificationManager mock delivery checks passed, including generic private content, baseline/hidden/opt-out suppression, deduplication, Android permission, network and battery-not-low constraints, and no battery exemption. Fold5 battery 21% at completion. No live key or message access tested.",
-    "Backend scheduler regression: 24 tests discovered, 23 passed and one platform-specific skip; mock-only queue priority, bounded audio fairness and missing-media handling verified."
+    "Backend scheduler regression: 24 tests discovered, 23 passed and one platform-specific skip; mock-only queue priority, bounded audio fairness and missing-media handling verified.",
+    "Fold5 package inventory: old 0.2.0-preview demo, current isolated 0.7.2-development acceptance package and its instrumentation package. No connected production package or gateway. Mock-only selector backend test passed; 25 backend tests discovered, 24 passed and one platform-specific skip.",
+    "2026-12-05 10:22 UTC: documented WA collector health returned HTTP 200 / status ok; watchdog and collector mount-guard last runs successful. Direct container gateway health and journals not accessible under current identity. No bridge changes."
   ],
   "outstanding": [
     {
@@ -22,7 +24,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Provision approved private gateway and scoped application identity",
-      "next": "Authorised administrator must provision the private TLS gateway and its genuine scoped credential issuance. Prefer device enrolment and explicit admin approval; retain manual key option. Non-expiring keys, explicit revocation. See docs/device-enrolment.md. Live provisioning remains blocked."
+      "next": "2026-12-05: documented WA collector health returned HTTP 200/status ok; recent watchdog and mount guard exits successful. Translate gateway has no listener and authorised credential issuance path is unavailable. Do not restart or re-pair WhatsApp to fix missing Translate enrolment. Obtain approved private TLS deployment and administrator enrolment service."
     },
     {
       "id": "JT-002",
@@ -69,9 +71,9 @@
     {
       "id": "JT-008",
       "priority": "P1",
-      "state": "To do",
+      "state": "Testing",
       "title": "Group briefings and contextual notes",
-      "next": "Generate source-grounded summaries, uncertainty-aware local expressions and audio cues without inventing intent."
+      "next": "Owner-focused briefing extracts added to group selector and conversation. Configure the approved owner name privately; prioritise explicit owner mentions, approvals, staffing/opening hours, cash, supplies, problems and deadlines. Bounded 24-hour translated source extracts, no invented decisions. Richer context and live-source acceptance remain outstanding."
     },
     {
       "id": "JT-009",
@@ -113,7 +115,7 @@
       "priority": "P0",
       "state": "Blocked",
       "title": "Approved device enrolment and administrator device list",
-      "next": "Owner requested approval of both devices. Both have the latest isolated acceptance APK and Android notification permission. No server-side enrolment or approved live gateway exists; actual device authorisation remains blocked. Claw mock-only QA scope, Fold5 intended approved live and mock scope."
+      "next": "The current installed acceptance app is intentionally unconnected; no request is submitted and no device approval screen exists. User requires real first-launch request and server or administrator-phone approval, not another preview. Implement and verify through the authorised enrolment path, with mock-only Claw and three-approved-live-groups-plus-mock Fold5 scope."
     },
     {
       "id": "JT-015",
@@ -121,6 +123,13 @@
       "state": "Testing",
       "title": "Notification reliability and battery-conscious execution",
       "next": "Both devices passed native mock notification, opt-out, hidden group, deduplication and WorkManager network/battery constraints. Neither app is exempted from battery optimisation. Real idle energy profiling and screen-off push acceptance remain outstanding."
+    },
+    {
+      "id": "JT-016",
+      "priority": "P1",
+      "state": "Testing",
+      "title": "Real group metadata, activity ordering and inline owner briefings",
+      "next": "Preserve exact WhatsApp names/descriptions and avatar provenance; label missing photos and descriptions. Sort newest visible text/audio first across all authorised groups, empty groups last. Synthetic mock selector backend test passed; Android native selector test and live gateway acceptance pending. Distinguish QA, Demo and production app labels. Retain old installed preview until explicit removal approval."
     }
   ],
   "recommendations": [

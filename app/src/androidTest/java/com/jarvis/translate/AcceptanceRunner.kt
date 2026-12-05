@@ -23,6 +23,10 @@ class AcceptanceRunner:Instrumentation(){
         try{
             require(targetContext.packageName.endsWith(".acceptance")){"Run only in isolated acceptance package"}
             require(!PrivateApi.configured()){ "Acceptance package must not connect to a real gateway" }
+            if(args.getString("group_selector_test")=="yes")GroupSelectorAcceptance.run(this,report)
+            if(args.getString("group_selector_only")=="yes"){
+                require(args.getString("group_selector_test")=="yes");result.putString("status","PASS");result.putString("report",report.toString());finish(Activity.RESULT_OK,result);return
+            }
             if(args.getString("notification_test")=="yes")NotificationAcceptance.run(this,report)
             if(args.getString("notification_only")=="yes"){
                 require(args.getString("notification_test")=="yes");result.putString("status","PASS");result.putString("report",report.toString());finish(Activity.RESULT_OK,result);return

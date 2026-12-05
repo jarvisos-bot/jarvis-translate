@@ -4,7 +4,11 @@ android {
   compileSdk 36
   defaultConfig {
     applicationId 'com.jarvis.translate'
-    if (project.findProperty('mockDemo') == 'true') applicationIdSuffix '.demo'
+    def demo = project.findProperty('mockDemo') == 'true'
+    def acceptance = project.findProperty('acceptanceTest') == 'true'
+    manifestPlaceholders = [appLabel: acceptance ? 'Jarvis Translate QA' : (demo ? 'Jarvis Translate Demo' : 'Jarvis Translate')]
+    buildConfigField 'boolean', 'ACCEPTANCE_TEST', acceptance ? 'true' : 'false'
+    if (demo) applicationIdSuffix '.demo'
     if (project.findProperty('acceptanceTest') == 'true') {
       if (project.findProperty('mockDemo') == 'true' || project.findProperty('apiBase') || project.findProperty('authBase')) throw new GradleException('Acceptance build must be isolated from live services')
       applicationIdSuffix '.acceptance'
@@ -14,8 +18,8 @@ android {
     buildConfigField 'boolean', 'MOCK_DEMO', (project.findProperty('mockDemo') == 'true' ? 'true' : 'false')
     minSdk 28
     targetSdk 35
-    versionCode 9
-    versionName '0.7.2-development'
+    versionCode 10
+    versionName '0.7.3-development'
     buildConfigField 'String', 'AUTH_BASE', '"' + (project.findProperty('authBase') ?: '') + '"'
     buildConfigField 'String', 'API_BASE', '"' + (project.findProperty('apiBase') ?: '') + '"'
   }

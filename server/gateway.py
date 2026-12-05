@@ -6,6 +6,7 @@ from contextlib import closing
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs,quote
+from owner_briefing import make_briefing, WINDOW_MS, MAX_ROWS
 
 ID=re.compile(r'[A-Za-z0-9_-]{1,128}\Z')
 
@@ -14,6 +15,9 @@ def digest(value):
 
 def opaque(kind,value):
     return digest(kind+':'+str(value))[:32]
+
+def sort_groups(groups):
+    return sorted(groups,key=lambda g:(g["latest_message_ms"] is None,-(g["latest_message_ms"] or 0),g["name"].casefold(),g["id"]))
 
 class Projection:
     def __init__(self, config):
@@ -63,9 +67,30 @@ class Projection:
         p=(self.media_root/raw[len(self.media_prefix):]).resolve()
         if not p.is_relative_to(self.media_root) or not p.is_file():return None
         return p
+    def latest_times(self,scope):
+        if not scope:return {}
+        with closing(self.db()) as c:
+            return dict(c.execute("SELECT chat_jid, MAX(ts) FROM messages WHERE is_deleted=0 AND kind IN ('text','audio') AND chat_jid IN ("+','.join('?' for _ in scope)+') GROUP BY chat_jid',tuple(scope)).fetchall())
+    def avatar_version(self,raw):
+        path=self.safe_media(raw)
+        if path is None:return ''
+        try:
+            info=path.stat();return digest(str(path)+':'+str(info.st_mtime_ns)+':'+str(info.st_size))[:32]
+        except OSError:return ''
+    def owner_briefing(self,scope,group,now_ms=None):
+        if group not in scope:return None
+        now_ms=int(time.time()*1000) if now_ms is None else now_ms
+        rows=self.rows(scope,group,since=now_ms-WINDOW_MS,until=now_ms,limit=MAX_ROWS)
+        with closing(sqlite3.connect(self.cache)) as db:
+            def processed(row):return db.execute('SELECT original,english,language,status FROM processed WHERE id=? AND fingerprint=?',(row['id'],self.fingerprint(row))).fetchone()
+            return make_briefing(rows,processed,self.opaque_id,self.cfg.get('briefing_owner_name',''),now_ms)
     def listing(self,scope):
-        return {'groups':[{'id':self.opaque_id('group',r['jid']),'name':r['subject'] or 'Unnamed group','description':r['description'] or '', 'context':self.cfg.get('context',{}).get(r['jid'],''),'avatar_available':bool(self.safe_media(r['avatar_path'])),'is_mock':r['jid'] in self.cfg.get('mock_groups',[])} for r in self.groups(scope)]}
-    def rows(self,scope,group=None,kind=None):
+        latest=self.latest_times(scope);now_ms=int(time.time()*1000);result=[]
+        for r in self.groups(scope):
+            gid=r['jid'];version=self.avatar_version(r['avatar_path']);last=latest.get(gid)
+            result.append({'id':self.opaque_id('group',gid),'name':r['subject'] or 'Unnamed group','description':r['description'] or '', 'context':self.cfg.get('context',{}).get(gid,''),'avatar_available':bool(version),'avatar_version':version,'is_mock':gid in self.cfg.get('mock_groups',[]),'latest_message_ms':last,'briefing':self.owner_briefing(scope,gid,now_ms)})
+        return {'groups':sort_groups(result)}
+    def rows(self,scope,group=None,kind=None,since=None,until=None,limit=None):
         if kind not in (None,'text','audio'):raise ValueError('Invalid message kind')
         if not scope:return []
         if group is not None and group not in scope:return []
@@ -73,7 +98,13 @@ class Projection:
             ids=[group] if group else sorted(scope)
             kind_clause=' AND m.kind=?' if kind else ''
             args=ids+([kind] if kind else [])
-            return c.execute('''SELECT m.id,m.chat_jid,m.ts,m.kind,m.body,m.edit_count,c.push_name,c.jid AS sender_jid,a.id AS aid,a.disk_path,a.sha256 FROM messages m LEFT JOIN contacts c ON m.sender_id=c.id LEFT JOIN attachments a ON a.message_id=m.id AND a.kind='audio' AND a.media_status='saved' WHERE m.is_deleted=0 AND m.kind IN ('text','audio') AND m.chat_jid IN ('''+','.join('?' for _ in ids)+')'+kind_clause+' ORDER BY m.ts,m.id',args).fetchall()
+            for bound,value in (('>=',since),('<=',until)):
+                if value is not None:kind_clause+=' AND m.ts'+bound+'?';args.append(value)
+            if limit is not None and (not isinstance(limit,int) or not 1<=limit<=1000):raise ValueError('Invalid row limit')
+            tail=' ORDER BY m.ts DESC,m.id DESC LIMIT ?' if limit else ' ORDER BY m.ts,m.id'
+            if limit:args.append(limit)
+            rows=c.execute('''SELECT m.id,m.chat_jid,m.ts,m.kind,m.body,m.edit_count,c.push_name,c.jid AS sender_jid,a.id AS aid,a.disk_path,a.sha256 FROM messages m LEFT JOIN contacts c ON m.sender_id=c.id LEFT JOIN attachments a ON a.message_id=m.id AND a.kind='audio' AND a.media_status='saved' WHERE m.is_deleted=0 AND m.kind IN ('text','audio') AND m.chat_jid IN ('''+','.join('?' for _ in ids)+')'+kind_clause+tail,args).fetchall()
+            return list(reversed(rows)) if limit else rows
     def fingerprint(self,r):
         return digest(json.dumps([r['body'],r['edit_count'],r['sha256'],r['disk_path']],ensure_ascii=False))
     def processed(self,r):
@@ -106,7 +137,7 @@ class Projection:
             result={'id':self.opaque_id('message',r['id']),'content_version':self.fingerprint(r),'sender':r['push_name'] or 'Unknown sender','sender_id':self.opaque_id('sender',r['sender_jid'] or r['id']),'timestamp':time.strftime('%Y-%m-%d %H:%M UTC',time.gmtime(r['ts']/1000)), 'timestamp_ms':r['ts'], 'kind':r['kind'],'original':original or '', 'english':english or '', 'language':lang or '', 'status':status}
             if r['aid'] is not None and self.safe_media(r['disk_path']):result['audio_id']=self.opaque_id('audio',r['aid'])
             output.append(result)
-        return {'messages':output,'next_before':str(rows[-100]['ts']) if len(rows)>100 else None,'briefing':{'window':'Latest messages','summary':'Summary processing not connected.' if rows else 'No staff messages or voice notes received yet.','topics':'','timeline':''}}
+        return {'messages':output,'next_before':str(rows[-100]['ts']) if len(rows)>100 else None,'briefing':self.owner_briefing(scope,group['jid'])}
     def avatar(self,scope,gid):
         r=self.group(scope,gid);return self.safe_media(r['avatar_path']) if r else None
     def audio(self,scope,aid):
@@ -119,7 +150,8 @@ class Projection:
         for group in self.groups(scope):
             group_rows=[r for r in rows if r['chat_jid']==group['jid']]
             arrivals.append({'group_id':self.opaque_id('group',group['jid']),'is_mock':group['jid'] in self.cfg.get('mock_groups',[]),'ids':list(dict.fromkeys(self.opaque_id('message',r['id']) for r in group_rows))[-100:]})
-        return {'revision':digest(json.dumps([(r['id'],self.fingerprint(r),self.processed(r)) for r in rows],ensure_ascii=False)), 'has_new_messages':bool(rows),'arrivals':arrivals}
+        metadata=[(g['jid'],g['subject'],g['description'],self.avatar_version(g['avatar_path'])) for g in self.groups(scope)]
+        return {'revision':digest(json.dumps([metadata,[(r['id'],self.fingerprint(r),self.processed(r)) for r in rows]],ensure_ascii=False)), 'has_new_messages':bool(rows),'arrivals':arrivals}
 
 class CompositeProjection:
     """A live read-only source plus a separate synthetic source. Never inject into the collector."""
@@ -134,7 +166,7 @@ class CompositeProjection:
         a=self.primary.scope(header);b=self.mock.scope(header)
         return (a or set(),b or set()) if a or b else None
     def listing(self,scope):
-        return {'groups':self.primary.listing(scope[0])['groups']+self.mock.listing(scope[1])['groups']}
+        return {'groups':sort_groups(self.primary.listing(scope[0])['groups']+self.mock.listing(scope[1])['groups'])}
     def messages(self,scope,gid,before=None):
         return self.primary.messages(scope[0],gid,before) or self.mock.messages(scope[1],gid,before)
     def avatar(self,scope,gid):

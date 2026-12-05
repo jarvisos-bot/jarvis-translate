@@ -24,3 +24,7 @@ The HTTP server is intentionally loopback-only and has not been assessed as a pr
 Owner decision (2026-12-05): QA and production application keys must have no automatic expiry. Omit `expires_at` when an authorised administrator provisions these keys. Keep explicit disable/revoke and replacement, least-privilege scope, secure delivery, and rejection of invalid or previously expired credentials. This policy does not issue a credential, grant access, or change existing identities. The current static configuration requires a controlled restart for changes; production revocation must be verified.
 
 Preferred enrolment design: [device approval](device-enrolment.md). This is not an implemented production auth path.
+
+## Bridge diagnostic — 2026-12-05
+
+The documented collector health endpoint returned HTTP 200 with status ok. WhatsApp watchdog and collector mount guard last runs returned success. The watchdog probes the bridge gateway health inside its container; that port is not a documented host listener. Direct container status and journal inspection are unavailable to the current execution identity. No evidence identifies the bridge as the cause of missing approval UI. The Translate gateway has no listener, and the installed acceptance build intentionally has no live API configuration. A bridge restart would not implement device enrolment. The actual first-launch device request, approved administrator interface and private TLS gateway are the critical path; do not display a synthetic pending-approval state as a genuine request.
